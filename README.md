@@ -1,13 +1,13 @@
 # Palmeiras K6 Test (HML)
 
-[![Grafana k6](https://img.shields.io/badge/k6-v2.3.0-7D64FF?logo=k6&logoColor=white)](https://k6.io/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.7%20strict-3178C6?logo=typescript&logoColor=white)](tsconfig.json)
-[![Coverage](https://img.shields.io/badge/coverage-100%25%20branch-brightgreen)](vitest.config.ts)
-[![ESLint](https://img.shields.io/badge/linter-eslint%20strict-4B32C3?logo=eslint&logoColor=white)](eslint.config.mjs)
-[![Vitest](https://img.shields.io/badge/tests-vitest-6E9F18?logo=vitest&logoColor=white)](vitest.config.ts)
-[![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-yellow?logo=conventionalcommits&logoColor=white)](linters/README.md)
-[![Architecture](https://img.shields.io/badge/architecture-hexagonal%20%2F%20DDD-0A66C2)](docs/arquitetura.md)
-[![Environment](https://img.shields.io/badge/environment-HML%20Only-success)](.agents/rules/hml-safety.md)
+[![Grafana k6](https://img.shields.io/badge/k6-v2.3.0-7D64FF?style=for-the-badge&logo=k6&logoColor=white)](https://k6.io/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.7%20strict-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](tsconfig.json)
+[![Coverage](https://img.shields.io/badge/coverage-100%25%20branch-brightgreen?style=for-the-badge)](vitest.config.ts)
+[![ESLint](https://img.shields.io/badge/linter-eslint%20strict-4B32C3?style=for-the-badge&logo=eslint&logoColor=white)](eslint.config.mjs)
+[![Vitest](https://img.shields.io/badge/tests-vitest-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)](vitest.config.ts)
+[![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-yellow?style=for-the-badge&logo=conventionalcommits&logoColor=white)](linters/README.md)
+[![Architecture](https://img.shields.io/badge/architecture-hexagonal%20%2F%20DDD-0A66C2?style=for-the-badge)](docs/arquitetura.md)
+[![Environment](https://img.shields.io/badge/environment-HML%20Only-success?style=for-the-badge)](.agents/rules/hml-safety.md)
 
 Suíte autônoma de testes de carga, estresse, resiliência e validação funcional projetada exclusivamente para o ambiente de **Homologação (HML)** da infraestrutura AWS e aplicação WordPress da Sociedade Esportiva Palmeiras. Opera com execução nativa de cenários TypeScript no **Grafana k6 v2.3.0**, invariantes determinísticas anti-PROD, simulação simultânea multi-persona da torcida, observabilidade semântica estruturada e Matriz de Qualidade Unificada de 5 estágios com meta inegociável de 100% de cobertura de código (`branch coverage`).
 
