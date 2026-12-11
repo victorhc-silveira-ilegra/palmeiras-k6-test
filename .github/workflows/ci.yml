@@ -342,23 +342,9 @@ jobs:
           path: ${{ runner.temp }}/codeql-sarif/*.sarif
           if-no-files-found: warn
 
-  quality-gate:
-    name: CI - Gate obrigatório
-    needs: [commitlint, typescript, docker, github, scripts, sast-python, sast-typescript]
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions: {}
-    steps:
-      - name: Exigir sucesso de todos os jobs de qualidade
-        shell: bash
-        env:
-          RESULTS: ${{ toJSON(needs) }}
-        run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
-
   provenance:
     name: CI - Proveniência
-    needs: quality-gate
+    needs: [commitlint, typescript, docker, github, scripts, sast-python, sast-typescript]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -394,7 +380,7 @@ jobs:
 
   release:
     name: CI - Release
-    needs: [quality-gate, provenance]
+    needs: provenance
     if: >-
       github.event_name == 'push' &&
       github.ref == 'refs/heads/main' &&
@@ -439,7 +425,7 @@ jobs:
 
   pipeline-summary:
     name: CI/CD - Resumo
-    needs: [commitlint, typescript, docker, github, scripts, quality-gate, provenance, release]
+    needs: [commitlint, typescript, docker, github, scripts, provenance, release]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
