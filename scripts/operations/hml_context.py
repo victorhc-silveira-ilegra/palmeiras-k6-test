@@ -8,12 +8,15 @@ import json
 import os
 import re
 import subprocess
+from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any, cast
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG = json.loads((ROOT / "data/hml-topology.json").read_text())
 UTC = dt.timezone.utc
+JsonObject = dict[str, Any]
 
 
 def timestamp(value: str) -> dt.datetime:
@@ -70,7 +73,7 @@ class Aws:
             *args,
         ]
 
-    def call(self, service: str, operation: str, **params):
+    def call(self, service: str, operation: str, **params: object) -> JsonObject:
         """Executa uma consulta pela CLI AWS e interpreta sua resposta."""
         args = []
         for key, value in params.items():
@@ -84,11 +87,11 @@ class Aws:
         )
         if result.returncode:
             raise RuntimeError(sanitize(result.stderr))
-        return json.loads(result.stdout)
+        return cast(JsonObject, json.loads(result.stdout))
 
-    def pages(self, service: str, operation: str, result_key: str, **params):
+    def pages(self, service: str, operation: str, result_key: str, **params: object) -> Iterator[JsonObject]:
         """Percorre as páginas retornadas pela consulta AWS."""
-        seen = set()
+        seen: set[str] = set()
         while True:
             response = self.call(service, operation, **params)
             yield from response.get(result_key, [])
@@ -99,7 +102,7 @@ class Aws:
             params["next_token"] = token
 
 
-def discover(client: Aws, mode: str | None = None) -> dict:
+def discover(client: Aws, mode: str | None = None) -> JsonObject:
     """Descobre a topologia de homologação disponível para a execução."""
     mode = mode or os.getenv("HML_TOPOLOGY", "current")
     if mode not in ("current", "legacy"):
@@ -159,7 +162,7 @@ def discover(client: Aws, mode: str | None = None) -> dict:
     }
 
 
-def online_instance(client: Aws, topology: dict) -> str:
+def online_instance(client: Aws, topology: JsonObject) -> str:
     """Seleciona uma instância acessível para a operação em homologação."""
     healthy = {item["Target"]["Id"] for item in topology["target_health"] if item["TargetHealth"]["State"] == "healthy"}
     if topology["asg"]:
@@ -180,10 +183,10 @@ def online_instance(client: Aws, topology: dict) -> str:
     )
     if not candidates:
         raise RuntimeError("Nenhuma instância saudável está online no SSM.")
-    return candidates[0]
+    return cast(str, candidates[0])
 
 
-def source(fetch) -> dict:
+def source(fetch: Callable[[], object]) -> JsonObject:
     """Resolve a origem usada pelo contexto de homologação."""
     try:
         data = fetch()
@@ -194,7 +197,7 @@ def source(fetch) -> dict:
         return {"status": "unavailable" if unavailable else "error", "error": message}
 
 
-def historical_topology(client, manifest, current):
+def historical_topology(client: Aws, manifest: JsonObject, current: JsonObject) -> JsonObject:
     """Monta a referência de topologia a partir da configuração histórica."""
     historical = copy.deepcopy(current)
     ids = manifest["instance_ids"]

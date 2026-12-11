@@ -105,6 +105,7 @@ help:
 
 app-install install:
 	@test -d .venv || python3 -m venv .venv
+	.venv/bin/python -m pip install --upgrade pip
 	.venv/bin/python -m pip install -r requirements-dev.txt
 	npm ci --no-audit --no-fund
 

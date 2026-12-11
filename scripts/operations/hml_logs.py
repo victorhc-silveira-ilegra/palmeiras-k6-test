@@ -11,7 +11,7 @@ import shlex
 import subprocess
 from pathlib import Path
 
-from hml_context import route, sanitize, source, timestamp
+from hml_context import Aws, JsonObject, route, sanitize, source, timestamp
 
 
 def overlaps_delivery(key: str, start: dt.datetime, end: dt.datetime) -> bool:
@@ -23,7 +23,7 @@ def overlaps_delivery(key: str, start: dt.datetime, end: dt.datetime) -> bool:
     return start <= delivery <= end + dt.timedelta(minutes=30)
 
 
-def parse_alb(line: str, start: dt.datetime, end: dt.datetime) -> dict | None:
+def parse_alb(line: str, start: dt.datetime, end: dt.datetime) -> JsonObject | None:
     """Converte uma linha de acesso do ALB nos campos usados no diagnóstico."""
     try:
         fields = shlex.split(line)
@@ -53,10 +53,10 @@ def parse_alb(line: str, start: dt.datetime, end: dt.datetime) -> dict | None:
     }
 
 
-def alb_logs(client, topology: dict, start: dt.datetime, end: dt.datetime) -> dict:
+def alb_logs(client: Aws, topology: JsonObject, start: dt.datetime, end: dt.datetime) -> JsonObject:
     """Coleta evidências dos logs do ALB na janela de homologação."""
 
-    def fetch():
+    def fetch() -> JsonObject:
         attributes = {
             item["Key"]: item["Value"]
             for item in client.call(
@@ -82,7 +82,7 @@ def alb_logs(client, topology: dict, start: dt.datetime, end: dt.datetime) -> di
             )
         )
         marker = topology["alb"]["LoadBalancerArn"].split("loadbalancer/")[1].replace("/", ".")
-        keys = []
+        keys: list[str] = []
         day = start.date()
         while day <= (end + dt.timedelta(minutes=30)).date():
             token = None
@@ -140,13 +140,13 @@ def alb_logs(client, topology: dict, start: dt.datetime, end: dt.datetime) -> di
     return result
 
 
-def cloudwatch_logs(client, topology: dict, start: dt.datetime, end: dt.datetime) -> dict:
+def cloudwatch_logs(client: Aws, topology: JsonObject, start: dt.datetime, end: dt.datetime) -> JsonObject:
     """Consulta os eventos disponíveis no CloudWatch para a janela solicitada."""
     result = {}
     group = "/palmeiras/hml/nginx/error"
     ids = [host["InstanceId"] for host in topology["instances"]]
 
-    def nginx():
+    def nginx() -> list[JsonObject]:
         streams = list(
             client.pages(
                 "logs",
@@ -158,7 +158,7 @@ def cloudwatch_logs(client, topology: dict, start: dt.datetime, end: dt.datetime
         names = [item["logStreamName"] for item in streams if any(host in item["logStreamName"] for host in ids)]
         if not names:
             return []
-        events = []
+        events: list[JsonObject] = []
         for offset in range(0, len(names), 100):
             events.extend(
                 client.pages(
@@ -176,7 +176,7 @@ def cloudwatch_logs(client, topology: dict, start: dt.datetime, end: dt.datetime
     result["nginx_current_instances"] = source(nginx)
     for category in ("error", "slowquery"):
 
-        def rds(category=category):
+        def rds(category: str = category) -> JsonObject:
             events = list(
                 client.pages(
                     "logs",
@@ -198,7 +198,7 @@ def cloudwatch_logs(client, topology: dict, start: dt.datetime, end: dt.datetime
     return result
 
 
-def azion_logs(filename: str | None, start: dt.datetime, end: dt.datetime, alb: dict) -> dict:
+def azion_logs(filename: str | None, start: dt.datetime, end: dt.datetime, alb: JsonObject) -> JsonObject:
     """Carrega os eventos Azion associados à janela de observação."""
     if not filename:
         return {"status": "unavailable", "note": "Aguardando logs da equipe Azion."}
@@ -217,7 +217,7 @@ def azion_logs(filename: str | None, start: dt.datetime, end: dt.datetime, alb: 
         observed = timestamp(item["timestamp"])
         if not start <= observed <= end:
             continue
-        normalized = {
+        normalized: dict[str, str | int] = {
             "timestamp": observed.isoformat(),
             "method": str(item.get("method", "GET")),
             "path": route(str(item.get("path", item.get("url", "")))),

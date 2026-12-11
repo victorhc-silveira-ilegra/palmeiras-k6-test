@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import sys
 
 from operations.gates.common import (
     ALLOWED_PROD_BLOCKLIST_FILES,
@@ -172,6 +173,7 @@ def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = Fa
         check_secrets_and_prod(src_ts, check_prod=True, allowed_prod_files=ALLOWED_PROD_BLOCKLIST_FILES)
         check_secrets_and_prod(tests_ts, check_prod=False)
         run_cmd(["npm", "audit", "--audit-level=high"])
+        run_cmd([sys.executable, "linters/quality/runtime_licenses.py", "npm"])
         return
 
     if stage == "test":
@@ -187,6 +189,7 @@ def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = Fa
             for metric in ("lines", "branches", "functions", "statements")
         ):
             raise RuntimeError("Cobertura de linhas, desvios, funções e instruções deve ser 100%.")
+        run_cmd(["bash", "linters/quality/coverage-diff.sh", sys.executable, "coverage/lcov.info"])
         for scenario in sorted((SRC_DIR / "presentation" / "scenarios").glob("*.ts")):
             if scenario.name.startswith("_"):
                 continue
@@ -195,6 +198,7 @@ def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = Fa
         proc = run_cmd(["k6", "inspect", "-e", "TARGET_ENV=prod_alb", smoke_rel], allow_fail=True)
         if proc.returncode == 0 or "ABORTADO [ANTI-PROD]" not in (proc.stdout + proc.stderr):
             raise RuntimeError("Falha na verificacao anti-PROD via k6 inspect")
+        run_cmd(["npx", "stryker", "run"])
         return
 
     if stage == "validate":

@@ -33,6 +33,7 @@ def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = Fa
         ROOT / ".githooks" / "commit-msg",
     ]
     sh_scripts = [
+        *sorted((LINTERS_DIR / "quality").glob("*.sh")),
         SCRIPTS_DIR / "recon-hml.sh",
         SCRIPTS_DIR / "cloudwatch-summary.sh",
         LINTERS_DIR / "git-hooks" / "install.sh",
@@ -49,18 +50,21 @@ def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = Fa
 
     if stage == "lint":
         print("=== [Scripts | Lint] ===")
+        run_cmd([sys.executable, "-m", "ruff", "check", "scripts", "tests/operations", "linters/quality"])
+        run_cmd([sys.executable, "-m", "ruff", "format", "--check", "scripts", "tests/operations", "linters/quality"])
         check_no_emojis(script_files)
         run_cmd([require_tool("shellcheck"), *[p.relative_to(ROOT).as_posix() for p in sh_scripts]])
-        run_cmd([sys.executable, "-m", "ruff", "check", "scripts", "tests/operations"])
-        run_cmd([sys.executable, "-m", "ruff", "format", "--check", "scripts", "tests/operations"])
-        run_cmd([sys.executable, "-m", "vulture", "--min-confidence", "80", "scripts/operations"])
-        run_cmd([sys.executable, "-m", "interrogate", "--fail-under", "100", "scripts/operations"])
+        run_cmd(["bash", "linters/quality/type-operations.sh", sys.executable])
+        run_cmd([sys.executable, "linters/quality/complexity_gate.py", "scripts/operations", "linters/quality"])
+        run_cmd([sys.executable, "-m", "vulture", "--min-confidence", "80", "scripts/operations", "linters/quality"])
+        run_cmd([sys.executable, "-m", "interrogate", "--fail-under", "100", "scripts/operations", "linters/quality"])
         return
 
     if stage == "security":
         print("=== [Scripts | Seguranca] ===")
         check_secrets_and_prod(script_files, check_prod=False)
         run_cmd([sys.executable, "-m", "bandit", "-q", "-r", "scripts/operations", "--severity-level", "medium"])
+        run_cmd([sys.executable, "-m", "pip_audit", "--local"])
         return
 
     if stage == "test":
@@ -78,12 +82,12 @@ def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = Fa
                 "--data-file",
                 data_file,
                 "-m",
-                "unittest",
-                "discover",
-                "-s",
+                "pytest",
+                "-q",
                 "tests/operations",
             ]
         )
+        run_cmd([sys.executable, "-m", "coverage", "combine", "--data-file", data_file])
         run_cmd(
             [
                 sys.executable,
@@ -97,6 +101,9 @@ def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = Fa
             ]
         )
         run_cmd([sys.executable, "-m", "coverage", "report", "--data-file", data_file])
+        xml_report = report_dir / "operations.xml"
+        run_cmd([sys.executable, "-m", "coverage", "xml", "--data-file", data_file, "-o", str(xml_report)])
+        run_cmd(["bash", "linters/quality/coverage-diff.sh", sys.executable, str(xml_report), "operations"])
         print("=== [Scripts | Testes] ===")
         run_cmd([sys.executable, "scripts/operations/clean_workspace.py", "--help"])
         run_cmd(["make", "-n", "WP_AUTH_COOKIE=", "WP_NONCE=", "hml-smoke", "hml-fanbase", "docker-smoke", "app-ci"])

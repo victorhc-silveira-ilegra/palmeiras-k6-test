@@ -3,6 +3,7 @@
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -57,7 +58,7 @@ sys.exit(int(os.getenv('HML_TEST_EXIT','0')))
                 env["HML_TEST_EXIT"] = str(code)
                 result = subprocess.run(
                     [
-                        "python3",
+                        sys.executable,
                         "scripts/operations/run_hml.py",
                         "--k6",
                         str(k6),

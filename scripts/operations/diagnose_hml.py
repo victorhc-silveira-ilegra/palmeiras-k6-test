@@ -6,12 +6,12 @@ import datetime as dt
 import json
 import sys
 
-from hml_context import ROOT, UTC, Aws, discover, historical_topology, sanitize, source
+from hml_context import ROOT, UTC, Aws, JsonObject, discover, historical_topology, sanitize, source
 from hml_logs import azion_logs
 from hml_telemetry import collect, load_window
 
 
-def k6_results(manifest):
+def k6_results(manifest: JsonObject) -> list[JsonObject]:
     """Extrai os resultados k6 usados pelo diagnóstico de homologação."""
     matches = []
     for path in (ROOT / "reports").glob("summary-*.json"):
@@ -39,7 +39,7 @@ def k6_results(manifest):
     return matches
 
 
-def findings(manifest, results):
+def findings(manifest: JsonObject, results: JsonObject) -> list[str]:
     """Consolida as evidências coletadas para a saída de diagnóstico."""
     items = []
     if results["status"] != "ok":
@@ -61,13 +61,15 @@ def findings(manifest, results):
     return list(dict.fromkeys(items))
 
 
-def main():
+def main() -> None:
     """Processa a entrada da CLI e sinaliza o resultado pelo código de saída."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run", required=True)
     parser.add_argument("--azion-log")
     args = parser.parse_args()
     start, end, manifest = load_window(args.run, 15)
+    if manifest is None:
+        raise ValueError("Um manifesto de execução é obrigatório.")
     client = Aws()
     topology = discover(client, manifest["topology_mode"])
     if manifest["account"] != topology["account"] or manifest["region"] != topology["region"]:

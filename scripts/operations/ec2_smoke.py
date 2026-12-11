@@ -12,11 +12,12 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Callable
 
-from hml_context import Aws, discover, online_instance
+from hml_context import Aws, JsonObject, discover, online_instance
 
 
-def wait_for_tunnel(port: int, process: subprocess.Popen) -> None:
+def wait_for_tunnel(port: int, process: subprocess.Popen[str] | subprocess.Popen[bytes]) -> None:
     """Aguarda até que a porta local do túnel esteja acessível."""
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
@@ -54,9 +55,9 @@ def run_tunnel_smoke(
     binary: str,
     args: list[str],
     scenario: str = "smoke",
-    topology: dict | None = None,
-    on_start=None,
-    execute=None,
+    topology: JsonObject | None = None,
+    on_start: Callable[[str], None] | None = None,
+    execute: Callable[[str, str, list[str], str], int] | None = None,
     remote_host: str | None = None,
 ) -> int:
     """Executa a validação funcional usando o túnel SSM preparado."""

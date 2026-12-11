@@ -7,7 +7,7 @@ import sys
 from hml_context import Aws, discover, sanitize, source
 
 
-def main():
+def main() -> None:
     """Processa a entrada da CLI e sinaliza o resultado pelo código de saída."""
     client = Aws()
     topology = discover(client)

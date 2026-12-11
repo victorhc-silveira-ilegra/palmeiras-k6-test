@@ -10,14 +10,15 @@ import os
 import subprocess
 import sys
 import uuid
+from collections.abc import Callable
 from zoneinfo import ZoneInfo
 
-from hml_context import ROOT, UTC, Aws, discover, sanitize
+from hml_context import ROOT, UTC, Aws, JsonObject, discover, sanitize
 
 SCENARIOS = {path.stem for path in (ROOT / "src/presentation/scenarios").glob("*.ts") if not path.name.startswith("_")}
 
 
-def run(args, topology, manifest, save):
+def run(args: argparse.Namespace, topology: JsonObject, manifest: JsonObject, save: Callable[[], None]) -> int:
     """Executa a operação com as opções já processadas pela CLI."""
     extra = args.k6_args
     if extra[:1] == ["--"]:
@@ -72,11 +73,11 @@ def run(args, topology, manifest, save):
     if target in ("hml_ec2_direct", "ec2_direct") and not url:
         from ec2_smoke import run_tunnel_smoke
 
-        def record_host(instance):
+        def record_host(instance: str) -> None:
             manifest["selected_instance"] = instance
             save()
 
-        def execute(binary, tunnel_url, forwarded, scenario):
+        def execute(binary: str, tunnel_url: str, forwarded: list[str], scenario: str) -> int:
             forwarded = [
                 *forwarded,
                 "-e",
@@ -92,7 +93,7 @@ def run(args, topology, manifest, save):
     return invoke(args, params)
 
 
-def invoke(args, params):
+def invoke(args: argparse.Namespace, params: list[str]) -> int:
     """Despacha a execução k6 no modo local ou contêiner selecionado."""
     prefix = [args.k6]
     if getattr(args, "docker", False):
@@ -115,7 +116,7 @@ def invoke(args, params):
     ).returncode
 
 
-def main(argv=None):
+def main(argv: list[str] | None = None) -> int:
     """Processa a entrada da CLI e sinaliza o resultado pelo código de saída."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--k6", default="k6")
@@ -155,7 +156,7 @@ def main(argv=None):
         "started_at_utc": dt.datetime.now(UTC).isoformat(),
     }
 
-    def save():
+    def save() -> None:
         temporary = path.with_suffix(".tmp")
         temporary.write_text(json.dumps(manifest, indent=2))
         os.replace(temporary, path)

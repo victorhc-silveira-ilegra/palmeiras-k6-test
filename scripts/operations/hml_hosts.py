@@ -4,7 +4,7 @@ import datetime as dt
 import json
 import time
 
-from hml_context import sanitize
+from hml_context import Aws, JsonObject, sanitize
 
 REMOTE = r"""
 import datetime as dt,json,pathlib,re,subprocess,os
@@ -64,7 +64,7 @@ print(json.dumps({'load':os.getloadavg(),'php_services':services,'upstream_socke
 """
 
 
-def inspect_host(client, topology: dict, host_id: str, start: dt.datetime, end: dt.datetime) -> dict:
+def inspect_host(client: Aws, topology: JsonObject, host_id: str, start: dt.datetime, end: dt.datetime) -> JsonObject:
     """Coleta detalhes de uma origem de homologação para diagnóstico."""
     members = {host["InstanceId"] for host in topology["instances"]}
     if host_id not in members:
@@ -96,7 +96,7 @@ def inspect_host(client, topology: dict, host_id: str, start: dt.datetime, end: 
             if result["Status"] == "Success":
                 return {"status": "ok", "data": json.loads(result["StandardOutputContent"])}
             if result["Status"] in ("Failed", "TimedOut", "Cancelled"):
-                return {"status": "error", "error": sanitize(result.get("StandardErrorContent", result["Status"]))}
+                return {"status": "error", "error": sanitize(str(result.get("StandardErrorContent", result["Status"])))}
             time.sleep(1)
         return {"status": "unavailable", "note": "Comando SSM ainda sem resultado; consulta encerrada."}
     except Exception as exc:

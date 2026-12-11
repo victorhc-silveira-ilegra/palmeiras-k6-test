@@ -13,12 +13,20 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from hml_context import CONFIG, UTC, Aws, discover, historical_topology, sanitize, source, timestamp
+from hml_context import CONFIG, UTC, Aws, JsonObject, discover, historical_topology, sanitize, source, timestamp
 from hml_hosts import inspect_host
 from hml_logs import alb_logs, cloudwatch_logs
 
 
-def metric(client, namespace, name, dimensions, statistic, start, end):
+def metric(
+    client: Aws,
+    namespace: str,
+    name: str,
+    dimensions: dict[str, str],
+    statistic: str,
+    start: dt.datetime,
+    end: dt.datetime,
+) -> JsonObject:
     """Consulta uma série do CloudWatch com o intervalo solicitado."""
     return source(
         lambda: sorted(
@@ -38,7 +46,7 @@ def metric(client, namespace, name, dimensions, statistic, start, end):
     )
 
 
-def collect_metrics(client, topology, start, end):
+def collect_metrics(client: Aws, topology: JsonObject, start: dt.datetime, end: dt.datetime) -> JsonObject:
     """Reúne as métricas necessárias ao diagnóstico da janela."""
     alb = {"LoadBalancer": topology["alb"]["LoadBalancerArn"].split("loadbalancer/")[1]}
     specs = [
@@ -65,7 +73,7 @@ def collect_metrics(client, topology, start, end):
             )
         )
 
-    def fetch(spec):
+    def fetch(spec: tuple[str, str, str, dict[str, str], str]) -> tuple[str, JsonObject]:
         key, namespace, name, dimensions, stat = spec
         if namespace == "CWAgent":
             try:
@@ -95,7 +103,14 @@ def collect_metrics(client, topology, start, end):
         return dict(pool.map(fetch, specs))
 
 
-def collect(client, topology, start, end, include_hosts=True, include_access=True):
+def collect(
+    client: Aws,
+    topology: JsonObject,
+    start: dt.datetime,
+    end: dt.datetime,
+    include_hosts: bool = True,
+    include_access: bool = True,
+) -> JsonObject:
     """Agrupa a telemetria coletada das origens configuradas."""
     result = {
         "timestamp": dt.datetime.now(UTC).isoformat(),
@@ -116,7 +131,7 @@ def collect(client, topology, start, end, include_hosts=True, include_access=Tru
     return result
 
 
-def render(result):
+def render(result: JsonObject) -> None:
     """Renderiza a telemetria em um relatório operacional."""
     topology = result["topology"]
     print(f"HML {topology['mode']} | ALB {topology['alb']['LoadBalancerName']}")
@@ -134,7 +149,7 @@ def render(result):
             print(key + " = " + json.dumps(result[key], ensure_ascii=False))
 
 
-def load_window(run, minutes):
+def load_window(run: str | None, minutes: int) -> tuple[dt.datetime, dt.datetime, JsonObject | None]:
     """Carrega os limites temporais da janela de observação."""
     if minutes <= 0:
         raise ValueError("A janela deve ser positiva.")
@@ -166,7 +181,7 @@ def load_window(run, minutes):
     return end - dt.timedelta(minutes=minutes), end, None
 
 
-def main():
+def main() -> int:
     """Processa a entrada da CLI e sinaliza o resultado pelo código de saída."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("positional_minutes", nargs="?", type=int)
@@ -199,7 +214,7 @@ def main():
         if args.watch:
             start, end, _ = load_window(None, minutes)
         if args.metrics_only:
-            result = {
+            result: JsonObject = {
                 "start_utc": start.isoformat(),
                 "end_utc": end.isoformat(),
                 "topology": topology,

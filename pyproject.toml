@@ -20,3 +20,8 @@ ignore-semiprivate = true
 ignore-nested-functions = true
 ignore-nested-classes = true
 omit-covered-files = true
+
+[tool.coverage.run]
+patch = ["subprocess"]
+branch = true
+source = ["scripts/operations"]
