@@ -18,6 +18,15 @@ describe('ResponseSafetyPolicy', () => {
     expect(getHeaderCaseInsensitive({}, 'Location')).toBe('');
   });
 
+  it('prioriza a grafia exata do header e ignora valores indefinidos', () => {
+    expect(getHeaderCaseInsensitive({ AGE: '10', Age: '0' }, 'Age')).toBe('0');
+    expect(getHeaderCaseInsensitive({
+      'X-Cache': 'HIT',
+      AGE: undefined,
+      age: '8',
+    }, 'Age')).toBe('8');
+  });
+
   it('identifica redirects para PROD', () => {
     expect(isProdRedirectLocation('https://www.palmeiras.com.br/noticias')).toBe(true);
     expect(isProdRedirectLocation('http://Prod-Site-Azion-1627138501.elb.amazonaws.com')).toBe(true);
@@ -156,5 +165,27 @@ describe('ResponseSafetyPolicy', () => {
     expect(transportZero.serverErrorOrTransportFailure).toBe(true);
     expect(transportZero.shouldLogFailure).toBe(true);
     expect(transportZero.failureReason).toBe('Status 5xx ou erro de transporte');
+  });
+
+  it.each([
+    ['  \n ', { data: null, warningLeaked: false, recordCount: 0 }],
+    ['\uFEFF{"ok":true}', { data: { ok: true }, warningLeaked: false, recordCount: 1 }],
+    ['null', { data: null, warningLeaked: false, recordCount: 0 }],
+    [' \n<br><b>Warning</b>: aviso<br>[{"ok":true}]', {
+      data: [{ ok: true }], warningLeaked: true, recordCount: 1,
+    }],
+    ['<b>Deprecated</b>: aviso<br>{"items":[]}', {
+      data: { items: [] }, warningLeaked: true, recordCount: 1,
+    }],
+    ['<b>Notice</b>: aviso<br>:\n[', { data: null, warningLeaked: true, recordCount: 0 }],
+    ['<b>Notice</b>: aviso<br>7', { data: null, warningLeaked: true, recordCount: 0 }],
+    ['"<b>Warning</b>: texto<br>"', {
+      data: '<b>Warning</b>: texto<br>', warningLeaked: false, recordCount: 0,
+    }],
+    ['<br>texto<b>Warning</b>: aviso<br>[]', {
+      data: null, warningLeaked: false, recordCount: 0,
+    }],
+  ])('preserva a classificação e a contagem do corpo %j', (body, expected) => {
+    expect(extractPhpWarningFreeJson(body)).toEqual(expected);
   });
 });

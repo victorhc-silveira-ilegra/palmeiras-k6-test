@@ -80,7 +80,7 @@ flowchart TD
 
 ### Pré-requisitos
 
-- Node.js 20 ou superior e npm
+- Node.js 24 ou superior e npm
 - Python 3.13 ou superior
 - Grafana `k6` v2.3.0 ou superior
 - Docker com Buildx (para validação de contêiner) e AWS CLI (opcional, para scripts de recon e CloudWatch em HML)

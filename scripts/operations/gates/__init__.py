@@ -21,6 +21,7 @@ def run_area_stage(
     coverage_fail_under: int = 100,
     light_clean: bool = False,
 ) -> None:
+    """Despacha a etapa selecionada para o gate da área tecnológica."""
     handler = _HANDLERS.get(area)
     if handler is None:
         raise ValueError(f"Area desconhecida: {area}")

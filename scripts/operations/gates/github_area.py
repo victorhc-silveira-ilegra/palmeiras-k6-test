@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import json
-import re
+import sys
 
 from operations.gates.common import (
     ROOT,
     check_no_emojis,
     check_secrets_and_prod,
-    resolve_tool,
+    require_tool,
     run_cmd,
 )
 
@@ -18,24 +18,22 @@ RELEASE_TEMPLATE = GITHUB_DIR / "workflows" / "templates" / "release-announcemen
 
 
 def _verify_naming_parity() -> None:
-    expected_prefixes = ("TypeScript | ", "Docker | ", "GitHub | ", "Scripts | ")
-    precommit = (ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8")
-    hook_names = re.findall(r'name:\s*"([^"]+)"', precommit)
-    if len(hook_names) < 20:
-        raise RuntimeError("Hooks insuficientes em .pre-commit-config.yaml (esperados 20 pares tecnologia|step)")
-    for hook in hook_names:
-        if not hook.startswith(expected_prefixes):
-            raise RuntimeError(f"Nome de hook fora do padrao NOME_DA_TECNOLOGIA | STEP: {hook}")
-
-    for action in sorted((GITHUB_DIR / "actions" / "ci").glob("validate-*/action.yml")):
-        if action.parent.name == "validate-commitlint":
-            continue
-        content = action.read_text(encoding="utf-8")
-        if not any(f'- name: {p}' in content for p in expected_prefixes):
-            raise RuntimeError(f"Action sem steps no padrao NOME_DA_TECNOLOGIA | STEP: {action}")
+    workflow = CI_WORKFLOW.read_text(encoding="utf-8")
+    hooks = (ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8")
+    areas = {"typescript": "TypeScript", "docker": "Docker", "github": "GitHub", "scripts": "Scripts"}
+    stages = {"lint": "Lint", "validate": "Validate", "security": "Segurança", "test": "Testes", "build": "Build"}
+    for area, technology in areas.items():
+        for stage, label in stages.items():
+            name = f"{label} | {technology}"
+            command = f"make app-gate AREA={area} STAGE={stage}"
+            if workflow.count(f"- name: {name}\n") != 1 or workflow.count(f"run: {command}\n") != 1:
+                raise RuntimeError(f"Step ausente ou duplicado em CI: {name}")
+            if hooks.count(f'name: "{name}"\n') != 1 or hooks.count(f"entry: {command}\n") != 1:
+                raise RuntimeError(f"Hook ausente ou duplicado: {name}")
 
 
 def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = False) -> None:
+    """Executa a etapa solicitada pelo runner compartilhado de qualidade."""
     _ = coverage_fail_under, light_clean
     gh_files = sorted([p for p in GITHUB_DIR.rglob("*") if p.is_file()])
     agent_files = sorted([p for p in AGENTS_DIR.rglob("*") if p.is_file()])
@@ -43,18 +41,18 @@ def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = Fa
     if stage == "lint":
         print("=== [GitHub | Lint] ===")
         check_no_emojis([*gh_files, *agent_files])
-        actionlint = resolve_tool("actionlint")
-        if not actionlint:
-            raise RuntimeError("actionlint nao encontrado no PATH")
-        run_cmd([actionlint, CI_WORKFLOW.relative_to(ROOT).as_posix()])
+        workflows = sorted(
+            path for path in CI_WORKFLOW.parent.iterdir() if path.is_file() and path.suffix in {".yml", ".yaml"}
+        )
+        if not workflows:
+            raise RuntimeError("Nenhum workflow executável em .github/workflows.")
+        run_cmd([require_tool("actionlint"), *map(str, workflows)])
         return
 
     if stage == "security":
         print("=== [GitHub | Seguranca] ===")
         check_secrets_and_prod(gh_files, check_prod=True)
-        gitleaks = resolve_tool("gitleaks")
-        if gitleaks:
-            run_cmd([gitleaks, "dir", ".github", "--no-banner"])
+        run_cmd([require_tool("gitleaks"), "dir", ".github", "--redact", "--no-banner"])
         return
 
     if stage == "test":
@@ -69,11 +67,6 @@ def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = Fa
             RELEASE_TEMPLATE,
             GITHUB_DIR / "actions" / "ci" / "setup-node" / "action.yml",
             GITHUB_DIR / "actions" / "ci" / "validate-commitlint" / "action.yml",
-            GITHUB_DIR / "actions" / "ci" / "validate-typescript" / "action.yml",
-            GITHUB_DIR / "actions" / "ci" / "validate-docker" / "action.yml",
-            GITHUB_DIR / "actions" / "ci" / "validate-github" / "action.yml",
-            GITHUB_DIR / "actions" / "ci" / "validate-scripts" / "action.yml",
-            GITHUB_DIR / "actions" / "ci" / "sync-tags" / "action.yml",
             GITHUB_DIR / "actions" / "ci" / "release" / "action.yml",
             GITHUB_DIR / "actions" / "shared" / "pipeline-summary" / "action.yml",
             AGENTS_DIR / "README.md",
@@ -87,6 +80,11 @@ def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = Fa
         for req in required:
             if not req.is_file():
                 raise RuntimeError(f"Arquivo GitHub/Agents ausente: {req.relative_to(ROOT).as_posix()}")
+        template = (GITHUB_DIR / "pull_request_template.md").read_text(encoding="utf-8").splitlines()
+        for section in ("Resumo", "Motivação", "Evidências de validação", "Impacto operacional"):
+            if f"## {section}" not in template:
+                raise RuntimeError(f"Seção ausente no template de PR: {section}")
+        run_cmd([sys.executable, "-m", "pre_commit", "validate-config", ".pre-commit-config.yaml"])
         return
 
     if stage == "build":

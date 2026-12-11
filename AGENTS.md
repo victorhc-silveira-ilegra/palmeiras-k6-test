@@ -10,3 +10,5 @@ Este repositório expõe um harness universal em [.agents/](.agents/README.md) p
 4. **Observabilidade Semântica**: Emitir eventos exclusivamente via `EventLoggerPort` no padrão `<contexto>.<entidade>.<acao>` com sanitização ativa. Leia [.agents/rules/observability.md](.agents/rules/observability.md).
 5. **Matriz de Qualidade (5 Estágios)**: Validar sempre `make all` (`scripts/operations/clean_workspace.py --stage all`) antes de encerrar qualquer tarefa.
 6. **Commits e Comunicação em PT-BR**: Todas as mensagens de commit, branches, PRs e relatórios devem ser escritas estritamente em **Português do Brasil (PT-BR)** seguindo Conventional Commits. Commits em inglês são proibidos. Leia [.agents/rules/git-workflow.md](.agents/rules/git-workflow.md).
+
+**Docstrings Python**: Documente os símbolos públicos da aplicação e das automações com docstrings concisas sobre seu contrato. O gate Interrogate exige 100% nesse escopo.

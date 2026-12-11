@@ -2,21 +2,18 @@
 
 Especificação dos padrões de qualidade de código, análise estática e automações de hooks locais do repositório **Palmeiras K6 Test (HML)**.
 
-## 1. Pre-commit e Paridade com CI
+## 1. Git hooks e CI
 
-A configuração [.pre-commit-config.yaml](../.pre-commit-config.yaml) (e os fallbacks em [.githooks/pre-commit](../.githooks/pre-commit)) espelha exatamente a matriz executada no workflow [ci.yml](../.github/workflows/ci.yml) no padrão `NOME_DA_TECNOLOGIA | NOME_DO_JOB_STEP` via `scripts/operations/clean_workspace.py --area <area> --stage <stage>`:
+Os hooks interrompem a execução na primeira falha. O `pre-commit` executa Lint e Validate, o `commit-msg` valida a mensagem com Commitlint e o `pre-push` executa Segurança, Testes e Build.
 
-1. **Commitlint**: [commitlint.config.mjs](commitlint.config.mjs), [git-hooks/install.sh](git-hooks/install.sh) e [git-hooks/commitlint.sh](git-hooks/commitlint.sh) instalam os ganchos `.pre-commit-config.yaml` via `.venv` e validam mensagens em Conventional Commits nos stages `pre-commit` e `commit-msg`.
-2. **TypeScript**: `TypeScript | Lint`, `TypeScript | Seguranca`, `TypeScript | Testes` (100% `branch coverage` + `k6 inspect`), `TypeScript | Validate` e `TypeScript | Build`.
-3. **Docker**: `Docker | Lint` (`hadolint`), `Docker | Seguranca` (`trivy config`), `Docker | Testes`, `Docker | Validate` e `Docker | Build`.
-4. **GitHub**: `GitHub | Lint` (`actionlint`), `GitHub | Seguranca` (`gitleaks`), `GitHub | Testes`, `GitHub | Validate` e `GitHub | Build`.
-5. **Scripts**: `Scripts | Lint`, `Scripts | Seguranca`, `Scripts | Testes`, `Scripts | Validate` (`bash -n`) e `Scripts | Build`.
+O GitHub Actions começa com Commitlint em PRs e pushes para `main`. Em seguida, os jobs de TypeScript, Docker, GitHub e Scripts executam os gates aplicáveis em paralelo. Cada job expõe um step por etapa, com nomes como `Lint | TypeScript`.
 
 ## 2. Instalação e Execução Manual
 
 ```bash
 make app-pre-commit
 make app-pre-commit-run
+make app-pre-push-run
 make app-ci
 ```
 

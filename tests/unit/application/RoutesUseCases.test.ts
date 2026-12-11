@@ -125,6 +125,19 @@ describe('RunWordpressRoutesUseCase, RunPalmeirasApiUseCase e ClaimMatchTicketUs
     expect(metrics.known500Regressions).toBe(4);
   });
 
+  it('nao registra regressao quando o atendimento responde 200', () => {
+    const { api, metrics } = createHarness(() => ({
+      status: 200,
+      body: '{}',
+      headers: {},
+      durationMs: 10,
+    }));
+
+    expect(api.checkAtendimentoEndpoint().status).toBe(200);
+    expect(metrics.known500Regressions).toBe(0);
+    expect(metrics.checksHistory.at(-1)?.['API Atendimento: HTTP 200 (ou 500 mapeado HML)']).toBe(true);
+  });
+
   it('executa ClaimMatchTicketUseCase validando race condition e status sem 500', () => {
     const { claim, metrics } = createHarness(() => ({
       status: 302,

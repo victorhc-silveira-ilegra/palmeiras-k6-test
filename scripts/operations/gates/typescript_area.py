@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
-from pathlib import Path
+import sys
 
 from operations.gates.common import (
     ALLOWED_PROD_BLOCKLIST_FILES,
@@ -18,6 +18,7 @@ from operations.gates.common import (
 
 
 def has_ts_comments(content: str) -> list[int]:
+    """Localiza ocorrências de comentários nas fontes TypeScript avaliadas."""
     lines_with_comments: list[int] = []
     i = 0
     n = len(content)
@@ -156,7 +157,19 @@ def _verify_markdown_links() -> None:
                     raise RuntimeError(f"Link Markdown quebrado em {rel}:{line_no} -> {target}")
 
 
+def _require_complete_mutation() -> None:
+    report = ROOT / "coverage" / "mutation.json"
+    report.unlink(missing_ok=True)
+    run_cmd(["npx", "stryker", "run"])
+    results = json.loads(report.read_text(encoding="utf-8"))
+    mutants = [mutant for source in results["files"].values() for mutant in source["mutants"]]
+    killed = sum(mutant["status"] == "Killed" for mutant in mutants)
+    if not mutants or killed != len(mutants):
+        raise RuntimeError(f"Mutação exige 100% de eliminação: {killed}/{len(mutants)} mutantes.")
+
+
 def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = False) -> None:
+    """Executa a etapa solicitada pelo runner compartilhado de qualidade."""
     if stage == "lint":
         print("=== [TypeScript | Lint] ===")
         _verify_ts_source_rules()
@@ -170,14 +183,24 @@ def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = Fa
         tests_ts = sorted(TESTS_DIR.rglob("*.ts"))
         check_secrets_and_prod(src_ts, check_prod=True, allowed_prod_files=ALLOWED_PROD_BLOCKLIST_FILES)
         check_secrets_and_prod(tests_ts, check_prod=False)
-        run_cmd(["npm", "audit", "--omit=dev", "--audit-level=high"])
+        run_cmd(["npm", "audit"])
+        run_cmd([sys.executable, "linters/quality/runtime_licenses.py", "npm"])
         return
 
     if stage == "test":
         print("=== [TypeScript | Testes] ===")
         if coverage_fail_under < 100:
             raise RuntimeError("Cobertura minima nao pode ser inferior a 100%")
+        report = ROOT / "coverage" / "coverage-summary.json"
+        report.unlink(missing_ok=True)
         run_cmd(["npx", "vitest", "run", "--coverage"])
+        totals = json.loads(report.read_text(encoding="utf-8"))["total"]
+        if not totals["lines"]["total"] or any(
+            totals[metric]["covered"] != totals[metric]["total"]
+            for metric in ("lines", "branches", "functions", "statements")
+        ):
+            raise RuntimeError("Cobertura de linhas, desvios, funções e instruções deve ser 100%.")
+        run_cmd(["bash", "linters/quality/coverage-diff.sh", sys.executable, "coverage/lcov.info"])
         for scenario in sorted((SRC_DIR / "presentation" / "scenarios").glob("*.ts")):
             if scenario.name.startswith("_"):
                 continue
@@ -186,9 +209,11 @@ def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = Fa
         proc = run_cmd(["k6", "inspect", "-e", "TARGET_ENV=prod_alb", smoke_rel], allow_fail=True)
         if proc.returncode == 0 or "ABORTADO [ANTI-PROD]" not in (proc.stdout + proc.stderr):
             raise RuntimeError("Falha na verificacao anti-PROD via k6 inspect")
+        _require_complete_mutation()
         return
 
     if stage == "validate":
+        run_cmd(["sha256sum", "--check", "vendor/SHA256SUMS"])
         print("=== [TypeScript | Validate] ===")
         for json_path in (
             ROOT / "package.json",

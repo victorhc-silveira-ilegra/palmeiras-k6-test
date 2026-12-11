@@ -23,6 +23,9 @@ describe('assertNotProd', () => {
     expect(() => assertNotProd('https://www.palmeiras.com.br/noticias', 'url')).toThrow(
       ForbiddenProductionTargetError
     );
+    expect(() => assertNotProd('https://WWW.PALMEIRAS.COM.BR/noticias', 'url')).toThrow(
+      ForbiddenProductionTargetError
+    );
     expect(() => assertNotProd('https://Prod-Site-Azion-1627138501.elb.amazonaws.com', 'elb')).toThrow(
       ForbiddenProductionTargetError
     );

@@ -17,6 +17,7 @@ RUN ?=
 AZION_LOG ?=
 TARGET ?= azion
 MODE ?= compare
+AREA ?= all
 STAGE ?= all
 TEST ?= smoke
 TEST_TARGET_ENV = $(if $(filter azion,$(TARGET)),azion_edge,$(if $(filter alb,$(TARGET)),hml_alb,$(if $(filter ec2,$(TARGET)),hml_ec2_direct,)))
@@ -52,6 +53,8 @@ RESET  := \033[0m
 
 .DEFAULT_GOAL := help
 
+.PHONY: app-gate app-pre-push-run
+
 .PHONY: help app-install install app-lint lint app-security security app-test app-tests test \
 	app-validate validate app-build build app-ci ci all app-clean clean app-setup \
 	app-pre-commit hooks app-pre-commit-run hml-smoke smoke-hml hml-ec2-smoke \
@@ -69,9 +72,11 @@ help:
 	@echo -e ""
 	@echo -e "$(YELLOW)APP$(RESET)"
 	@echo -e "  $(GREEN)app-setup$(RESET)         - Prepara .env, dependências e hooks (alias: app-start)"
-	@echo -e "  $(GREEN)app-ci$(RESET)            - Executa todos os gates locais de qualidade"
+	@echo -e "  $(GREEN)app-ci$(RESET)            - Executa lint, validate, segurança, testes e build"
 	@echo -e "  $(GREEN)app-gate$(RESET)          - Executa STAGE=lint, security, test, validate, build ou all"
-	@echo -e "  $(GREEN)app-hooks$(RESET)         - Executa pre-commit em todos os arquivos"
+	@echo -e "  $(GREEN)app-pre-commit-run$(RESET) - Executa lint e validate (alias: app-hooks)"
+	@echo -e "  $(GREEN)app-pre-push-run$(RESET)   - Executa segurança, testes e build"
+	@echo -e "  $(GREEN)app-gate$(RESET)           - Executa AREA=<área> STAGE=<etapa>"
 	@echo -e "  $(GREEN)app-clean$(RESET)         - Remove artefatos e caches locais"
 	@echo -e ""
 	@echo -e "$(YELLOW)Testes de HML$(RESET)"
@@ -99,44 +104,48 @@ help:
 	@echo -e "$(BLUE)========================================================================$(RESET)"
 
 app-install install:
-	npm install --no-audit --no-fund
+	@test -d .venv || python3 -m venv .venv
+	.venv/bin/python -m pip install --upgrade pip
+	.venv/bin/python -m pip install -r requirements-dev.txt
+	npm ci --no-audit --no-fund
 
 app-lint lint:
-	$(PYTHON) $(ORCHESTRATOR) --stage lint
+	$(PYTHON) $(ORCHESTRATOR) --area all --stage lint
 
 app-security security:
-	$(PYTHON) $(ORCHESTRATOR) --stage security
+	$(PYTHON) $(ORCHESTRATOR) --area all --stage security
 
 app-test app-tests test:
-	$(PYTHON) $(ORCHESTRATOR) --stage test
+	$(PYTHON) $(ORCHESTRATOR) --area all --stage test
 
 app-validate validate:
-	$(PYTHON) $(ORCHESTRATOR) --stage validate
+	$(PYTHON) $(ORCHESTRATOR) --area all --stage validate
 
 app-build build:
-	$(PYTHON) $(ORCHESTRATOR) --stage build
+	$(PYTHON) $(ORCHESTRATOR) --area all --stage build
 
 app-ci ci all:
-	$(PYTHON) $(ORCHESTRATOR) --stage pipeline
+	$(PYTHON) $(ORCHESTRATOR) --area all --stage pipeline
 
 app-clean clean:
 	$(PYTHON) $(ORCHESTRATOR) --stage clean
 
 app-setup:
 	@test -f .env || cp .env.example .env
-	@test -d .venv || python3 -m venv .venv
-	npm install --no-audit --no-fund
+	@$(MAKE) app-install
 	@$(MAKE) app-pre-commit
 
 app-pre-commit hooks:
 	bash linters/git-hooks/install.sh
-	chmod +x linters/git-hooks/bin/resolve_venv_python.sh linters/git-hooks/bin/python \
-		linters/git-hooks/bin/pre-commit linters/git-hooks/commitlint.sh linters/git-hooks/commit-msg \
-		linters/git-hooks/pre-commit .githooks/pre-commit .githooks/commit-msg $(ORCHESTRATOR) \
-		scripts/recon-hml.sh scripts/cloudwatch-summary.sh
 
 app-pre-commit-run:
-	$(PYTHON) -m pre_commit run --all-files -c .pre-commit-config.yaml
+	$(PYTHON) -m pre_commit run --config .pre-commit-config.yaml --hook-stage pre-commit --all-files
+
+app-pre-push-run:
+	$(PYTHON) -m pre_commit run --config .pre-commit-config.yaml --hook-stage pre-push --all-files
+
+app-gate:
+	$(PYTHON) $(ORCHESTRATOR) --area "$(AREA)" --stage "$(STAGE)"
 
 hml-smoke smoke-hml:
 	@$(HML_RUNNER) --target "$(TARGET_ENV)" --target-url "$(TARGET_URL)" -- $(SMOKE_K6_ARGS)
@@ -263,10 +272,6 @@ hml-cw-multi-proxy:
 app-start: app-setup
 
 app-hooks: app-pre-commit-run
-
-app-gate:
-	$(if $(filter $(STAGE),lint security test validate build all),,$(error STAGE inválido))
-	$(PYTHON) $(ORCHESTRATOR) --stage $(if $(filter all,$(STAGE)),pipeline,$(STAGE))
 
 test-smoke:
 	$(if $(filter all,$(TARGET)),,$(if $(TEST_TARGET_ENV),,$(error TARGET deve ser azion, alb, ec2 ou all)))
