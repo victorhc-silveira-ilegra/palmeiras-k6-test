@@ -177,7 +177,15 @@ def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = Fa
         print("=== [TypeScript | Testes] ===")
         if coverage_fail_under < 100:
             raise RuntimeError("Cobertura minima nao pode ser inferior a 100%")
+        report = ROOT / "coverage" / "coverage-summary.json"
+        report.unlink(missing_ok=True)
         run_cmd(["npx", "vitest", "run", "--coverage"])
+        totals = json.loads(report.read_text(encoding="utf-8"))["total"]
+        if not totals["lines"]["total"] or any(
+            totals[metric]["covered"] != totals[metric]["total"]
+            for metric in ("lines", "branches", "functions", "statements")
+        ):
+            raise RuntimeError("Cobertura de linhas, desvios, funções e instruções deve ser 100%.")
         for scenario in sorted((SRC_DIR / "presentation" / "scenarios").glob("*.ts")):
             if scenario.name.startswith("_"):
                 continue

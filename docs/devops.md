@@ -2,56 +2,25 @@
 
 Especificação formal da esteira de qualidade local, git hooks e Integração Contínua (CI) do **Palmeiras K6 Test (HML)**.
 
-## 1. Topologia da Esteira de Qualidade
+## Gates locais e GitHub Actions
 
-A validação automatizada executada via [clean_workspace.py](../scripts/operations/clean_workspace.py) e no pipeline GitHub Actions ([ci.yml](../.github/workflows/ci.yml)) segue fluxo determinístico *fail-fast* em 5 estágios sequenciais por área tecnológica (`NOME_DA_TECNOLOGIA | NOME_DO_JOB_STEP`):
+O Makefile, os hooks e os jobs de TypeScript, Docker, GitHub e Scripts usam o mesmo orquestrador. Instale Python e Node.js, além de Docker com Compose, `k6`, `hadolint`, `trivy`, `actionlint`, `gitleaks` e `shellcheck` no PATH. Rode `make app-install` para preparar as dependências do projeto.
 
-```mermaid
-flowchart TD
-    Hook["Pre-commit (.pre-commit-config.yaml) / Push PR"]
+| Comando | Verificação |
+| --- | --- |
+| `make app-pre-commit` | Instala os hooks de commit, mensagem e push |
+| `make app-pre-commit-run` | Lint e Validate em todos os arquivos |
+| `make app-pre-push-run` | Segurança, Testes e Build em todos os arquivos |
+| `make app-gate AREA=typescript STAGE=test` | Testes e cobertura de 100% na área selecionada |
+| `make app-ci` | Lint, Validate, Segurança, Testes e Build |
 
-    subgraph Pipeline ["Matriz Modular (clean_workspace.py --area <area> --stage <stage>)"]
-        S1["1. Lint\nTypeScript, Hadolint, Actionlint, Emojis"]
-        S2["2. Seguranca\nSegredos, Anti-PROD, npm audit, Trivy, Gitleaks"]
-        S3["3. Testes\nVitest 100%, k6 inspect, Paridade hooks/CI"]
-        S4["4. Validate\nJSONs, Compose, Actions, bash -n"]
-        S5["5. Build\ntsc build, docker build --check, compileall"]
-    end
+No GitHub Actions, Commitlint valida as mensagens em ordem e bloqueia os jobs seguintes se encontrar uma falha. Os jobs de tecnologia param no primeiro step que falhar. PRs e pushes para `main` executam a suíte completa. A release roda somente em push elegível para `main`, após aprovação de todos os jobs. `[skip-cd]` mantém o CI e pula a publicação. O [template de PR](../.github/pull_request_template.md) orienta o registro dos resultados.
 
-    Hook --> S1
-    S1 --> S2
-    S2 --> S3
-    S3 --> S4
-    S4 --> S5
-```
+Vitest exige 100% de linhas, desvios, funções e instruções. O gate de Scripts executa os testes Python de operações e a checagem anti-PROD. O build Docker gera localmente a imagem `palmeiras-k6:ci`.
 
-## 2. Matriz de Qualidade Unificada (4 Áreas x 5 Estágios)
-
-| Área Temática | Lint | Segurança | Testes | Validação | Build |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **TypeScript** | `tsc --noEmit`, ESLint strict, zero comentários em `src/`, `<= 300` linhas | Auditoria anti-PROD em `src/`, `npm audit --omit=dev` | Vitest `100%` branch coverage + `k6 inspect` nos 9 cenários | JSONs e integridade de links Markdown | Compilação `tsc -p tsconfig.build.json` (`dist/`) |
-| **Docker** | `hadolint` em `infra/docker/Dockerfile` e zero emojis | Segredos, anti-PROD e `trivy config` | Inspeção do entrypoint (`smoke.ts`) | `Dockerfile`, `.dockerignore` e `docker compose config -q` | `docker build --check -f infra/docker/Dockerfile .` |
-| **GitHub** | `actionlint .github/workflows/ci.yml` e zero emojis | Segredos, anti-PROD e `gitleaks dir .github` | Paridade `.pre-commit-config.yaml` x actions (`NOME_DA_TECNOLOGIA \| STEP`) | Presença das Composite Actions e `.agents/` | `linters/releaserc.json` e template de release |
-| **Scripts** | Zero emojis e `shellcheck` (quando instalado) | Varredura de segredos em `scripts/` e `Makefile` | `--help`, `make -n` e `make hml-anti-prod` | `bash -n` nos scripts `.sh`/hooks e `commitlint.config.mjs` | `python3 -m compileall -q scripts/operations` |
-
-## 3. Bidirecionalidade e Comandos de Validação Local
-
-O fluxo local ([.pre-commit-config.yaml](../.pre-commit-config.yaml) e `Makefile`) aciona os mesmos módulos `scripts/operations/gates/` executados pelas Composite Actions do workflow `ci.yml`:
+## Comandos de operação em HML
 
 ```bash
-# Execução integral (Commitlint + 4 áreas x 5 estágios com resumo)
-make app-ci          # ou make ci / make all / make app-gate STAGE=all
-
-# Execução canônica por estágio (todas as áreas)
-make app-gate STAGE=lint
-make app-gate STAGE=security
-make app-gate STAGE=test
-make app-gate STAGE=validate
-make app-gate STAGE=build
-
-# Execução granular por área e estágio
-python3 scripts/operations/clean_workspace.py --area typescript --stage test
-
 # Execução canônica em HML (exclusivo HML)
 make test-smoke TARGET=alb   # Validação funcional direta no ALB (recomendado)
 make test-smoke TARGET=ec2   # Validação direta na EC2 via túnel SSM
@@ -59,12 +28,6 @@ make test-504 MODE=compare   # Comparativo 3-vias de timeout e sessão
 make obs-recon               # Descoberta de recursos atuais de HML
 make hml-anti-prod           # Valida fail-fast contra prod_alb
 ```
-
-## 4. Governança de Commits e Git Hooks
-
-- **Instalação de Hooks**: Execute `make app-pre-commit` (ou `make hooks`) para configurar `pre-commit` (`pre-commit` e `commit-msg`) ou `core.hooksPath` em `.githooks/` como fallback.
-- **Execução Manual de Hooks**: Execute `make app-pre-commit-run`.
-- **Conventional Commits**: Todas as mensagens seguem [commitlint.config.mjs](../linters/commitlint.config.mjs) (`feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`) e alimentam o `semantic-release` em pushes para `main`.
 
 ## Testar o ALB com a origem protegida
 

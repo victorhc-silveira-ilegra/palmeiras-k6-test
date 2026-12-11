@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-import shutil
 import sys
 
 from operations.gates.common import (
     ROOT,
     check_no_emojis,
     check_secrets_and_prod,
-    resolve_tool,
+    require_tool,
     run_cmd,
 )
 
@@ -18,11 +17,18 @@ LINTERS_DIR = ROOT / "linters"
 def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = False) -> None:
     _ = coverage_fail_under, light_clean
     script_files = [
-        *sorted([p for p in SCRIPTS_DIR.rglob("*") if p.is_file() and "__pycache__" not in p.parts]),
+        *sorted(
+            [
+                p
+                for p in SCRIPTS_DIR.rglob("*")
+                if p.is_file() and "__pycache__" not in p.parts and p.suffix in {".sh", ".py", ".md"}
+            ]
+        ),
         *sorted([p for p in LINTERS_DIR.rglob("*") if p.is_file()]),
         ROOT / "Makefile",
         ROOT / ".pre-commit-config.yaml",
         ROOT / ".githooks" / "pre-commit",
+        ROOT / ".githooks" / "pre-push",
         ROOT / ".githooks" / "commit-msg",
     ]
     sh_scripts = [
@@ -36,15 +42,14 @@ def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = Fa
         LINTERS_DIR / "git-hooks" / "bin" / "python",
         LINTERS_DIR / "git-hooks" / "bin" / "pre-commit",
         ROOT / ".githooks" / "pre-commit",
+        ROOT / ".githooks" / "pre-push",
         ROOT / ".githooks" / "commit-msg",
     ]
 
     if stage == "lint":
         print("=== [Scripts | Lint] ===")
         check_no_emojis(script_files)
-        shellcheck = resolve_tool("shellcheck")
-        if shellcheck:
-            run_cmd([shellcheck, *[p.relative_to(ROOT).as_posix() for p in sh_scripts]])
+        run_cmd([require_tool("shellcheck"), *[p.relative_to(ROOT).as_posix() for p in sh_scripts]])
         return
 
     if stage == "security":
@@ -56,9 +61,8 @@ def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = Fa
         run_cmd([sys.executable, "-m", "unittest", "discover", "-s", "tests/operations"])
         print("=== [Scripts | Testes] ===")
         run_cmd([sys.executable, "scripts/operations/clean_workspace.py", "--help"])
-        if shutil.which("make"):
-            run_cmd(["make", "-n", "hml-smoke", "hml-fanbase", "docker-smoke", "app-ci"])
-            run_cmd(["make", "hml-anti-prod"])
+        run_cmd(["make", "-n", "WP_AUTH_COOKIE=", "WP_NONCE=", "hml-smoke", "hml-fanbase", "docker-smoke", "app-ci"])
+        run_cmd(["make", "hml-anti-prod"])
         return
 
     if stage == "validate":

@@ -39,9 +39,16 @@ def resolve_tool(name: str) -> str | None:
     return None
 
 
+def require_tool(name: str) -> str:
+    tool = resolve_tool(name)
+    if tool is None:
+        raise RuntimeError(f"{name} ausente. Instale a ferramenta e adicione-a ao PATH.")
+    return tool
+
+
 def run_cmd(cmd: list[str], allow_fail: bool = False) -> subprocess.CompletedProcess[str]:
     print(f"[RUN] {' '.join(cmd)}")
-    proc = subprocess.run(cmd, cwd=ROOT, text=True, capture_output=True)
+    proc = subprocess.run([require_tool(cmd[0]), *cmd[1:]], cwd=ROOT, text=True, capture_output=True)
     if proc.stdout:
         print(proc.stdout.rstrip())
     if proc.stderr:

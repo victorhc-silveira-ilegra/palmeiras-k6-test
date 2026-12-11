@@ -1,12 +1,10 @@
 from __future__ import annotations
 
-import shutil
-
 from operations.gates.common import (
     ROOT,
     check_no_emojis,
     check_secrets_and_prod,
-    resolve_tool,
+    require_tool,
     run_cmd,
 )
 
@@ -29,19 +27,16 @@ def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = Fa
     if stage == "lint":
         print("=== [Docker | Lint] ===")
         check_no_emojis([f for f in docker_files if f.is_file()])
-        hadolint = resolve_tool("hadolint")
-        if not hadolint:
-            raise RuntimeError("hadolint nao encontrado no PATH")
+        hadolint = require_tool("hadolint")
         run_cmd([hadolint, "-c", HADOLINT_CFG.relative_to(ROOT).as_posix(), DOCKERFILE.relative_to(ROOT).as_posix()])
         return
 
     if stage == "security":
         print("=== [Docker | Seguranca] ===")
         check_secrets_and_prod(docker_files, check_prod=True)
-        trivy = resolve_tool("trivy")
-        if trivy:
-            run_cmd([
-                trivy,
+        run_cmd(
+            [
+                "trivy",
                 "config",
                 "--quiet",
                 "--exit-code",
@@ -49,7 +44,8 @@ def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = Fa
                 "--severity",
                 "HIGH,CRITICAL",
                 DOCKER_DIR.relative_to(ROOT).as_posix(),
-            ])
+            ]
+        )
         return
 
     if stage == "test":
@@ -62,8 +58,8 @@ def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = Fa
         for req in (DOCKERFILE, COMPOSE_FILE, HADOLINT_CFG, ROOT / ".dockerignore", ROOT / "infra" / "README.md"):
             if not req.is_file():
                 raise RuntimeError(f"Arquivo Docker ausente: {req.relative_to(ROOT).as_posix()}")
-        if shutil.which("docker"):
-            run_cmd([
+        run_cmd(
+            [
                 "docker",
                 "compose",
                 "--env-file",
@@ -74,13 +70,13 @@ def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = Fa
                 ".",
                 "config",
                 "-q",
-            ])
+            ]
+        )
         return
 
     if stage == "build":
         print("=== [Docker | Build] ===")
-        if shutil.which("docker"):
-            run_cmd(["docker", "build", "--check", "-f", DOCKERFILE.relative_to(ROOT).as_posix(), "."])
+        run_cmd(["docker", "build", "-f", DOCKERFILE.relative_to(ROOT).as_posix(), "-t", "palmeiras-k6:ci", "."])
         return
 
     if stage == "clean":
