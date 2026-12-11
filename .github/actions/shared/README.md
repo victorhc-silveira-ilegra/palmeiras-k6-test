@@ -1,7 +1,7 @@
-# Composite Actions Compartilhadas (`.github/actions/shared/`)
+# Ações compostas compartilhadas (`.github/actions/shared/`)
 
 Este diretório centraliza ações compostas reutilizáveis entre workflows do **Palmeiras K6 Test (HML)**.
 
-## Ações Disponíveis
+## Ações disponíveis
 
-- [pipeline-summary/action.yml](pipeline-summary/action.yml): Publica a tabela de status consolidado dos estágios (`Commitlint`, `TypeScript`, `Docker`, `GitHub`, `Scripts` e `Release`) em `$GITHUB_STEP_SUMMARY`.
+- [pipeline-summary/action.yml](pipeline-summary/action.yml): Publica os resultados das etapas (`Commitlint`, `TypeScript`, `Docker`, `GitHub`, `Scripts` e publicação) em `$GITHUB_STEP_SUMMARY`.

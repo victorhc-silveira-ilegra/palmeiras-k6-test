@@ -1,14 +1,14 @@
-# Palmeiras K6 Test (HML) -- Release {VERSION}
+# Palmeiras K6 Test (HML) -- Versão {VERSION}
 
-CI gerou uma nova versao da suite **palmeiras-k6-test** (exclusiva para HML).
+O CI gerou uma nova versão da suíte **palmeiras-k6-test** (exclusiva para HML).
 
 ### Detalhes
-- **Versao:** `{VERSION}`
+- **Versão:** `{VERSION}`
 - **Data:** `{DATE}`
-- **Stack:** TypeScript hexagonal/DDD, Vitest 100%, Grafana k6, Docker minimo
+- **Tecnologias:** TypeScript hexagonal/DDD, Vitest 100%, Grafana k6, Docker
 
-### Historico
+### Histórico
 {CHANGELOG}
 
 ---
-Release automatico (semantic-release).
+Publicação automática pelo semantic-release.
