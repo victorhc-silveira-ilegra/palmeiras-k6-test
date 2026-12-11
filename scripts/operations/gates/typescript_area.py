@@ -157,6 +157,17 @@ def _verify_markdown_links() -> None:
                     raise RuntimeError(f"Link Markdown quebrado em {rel}:{line_no} -> {target}")
 
 
+def _require_complete_mutation() -> None:
+    report = ROOT / "coverage" / "mutation.json"
+    report.unlink(missing_ok=True)
+    run_cmd(["npx", "stryker", "run"])
+    results = json.loads(report.read_text(encoding="utf-8"))
+    mutants = [mutant for source in results["files"].values() for mutant in source["mutants"]]
+    killed = sum(mutant["status"] == "Killed" for mutant in mutants)
+    if not mutants or killed != len(mutants):
+        raise RuntimeError(f"Mutação exige 100% de eliminação: {killed}/{len(mutants)} mutantes.")
+
+
 def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = False) -> None:
     """Executa a etapa solicitada pelo runner compartilhado de qualidade."""
     if stage == "lint":
@@ -198,7 +209,7 @@ def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = Fa
         proc = run_cmd(["k6", "inspect", "-e", "TARGET_ENV=prod_alb", smoke_rel], allow_fail=True)
         if proc.returncode == 0 or "ABORTADO [ANTI-PROD]" not in (proc.stdout + proc.stderr):
             raise RuntimeError("Falha na verificacao anti-PROD via k6 inspect")
-        run_cmd(["npx", "stryker", "run"])
+        _require_complete_mutation()
         return
 
     if stage == "validate":

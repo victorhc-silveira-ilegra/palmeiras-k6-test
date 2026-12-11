@@ -60,7 +60,7 @@ O manifesto registra `connection_mode=ssm_private_alb`, `selected_instance` e `a
 - Ruff verifica estilo e formato antes da análise de tipos e da higiene do Python. Mypy usa modo estrito, inclusive para as automações. Vulture e Interrogate verificam código morto e docstrings. Radon bloqueia complexidade acima do grau C em símbolos novos e aumentos nas poucas exceções versionadas.
 - Gitleaks confere a área preparada para commit e os commits do CI. Bandit roda no gate local e no CI. CodeQL usa a suíte `security-extended`, publica o SARIF no workflow e bloqueia erros ou severidades de segurança a partir de 7.
 - Pip-audit bloqueia CVEs instaladas. O inventário versionado rejeita licenças de runtime novas ou desconhecidas. Dependabot verifica semanalmente os ecossistemas configurados após a configuração chegar à branch principal.
-- Os testes exigem 100% de cobertura nas linhas executáveis alteradas, além dos limiares globais existentes. O gate de mutação exige 80% no módulo crítico escolhido.
+- Os testes exigem 100% de cobertura nas linhas executáveis alteradas, além dos limiares globais existentes. O gate de mutação exige que os testes eliminem 100% dos mutantes no módulo crítico configurado.
 - TypeScript usa `tsc --noEmit`, ESLint para estilo, complexidade e regras de segurança, CodeQL, npm audit e Vitest. Stryker testa a política de segurança das respostas.
 - A cobertura global das automações Python é publicada separadamente. O gate de diff de operações exige 100% nas linhas executáveis alteradas nos scripts operacionais. Os próprios runners de qualidade são exercitados pelos testes de execução do CI.
 - Hadolint, Docker Compose e Trivy verificam o Dockerfile, a configuração e a imagem construída.
