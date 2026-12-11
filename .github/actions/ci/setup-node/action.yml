@@ -1,5 +1,5 @@
-name: CI - Setup Node e Python
-description: Configura Node.js 20, dependencias npm e Python 3.13
+name: CI - Configuração do Node.js e do Python
+description: Configura Node.js 24 e Python 3.13 e instala as dependências do npm
 
 runs:
   using: composite
@@ -13,6 +13,6 @@ runs:
       uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
       with:
         python-version: "3.13"
-    - name: Instalar dependencias Node
+    - name: Instalar dependências do Node.js
       shell: bash
       run: npm ci
