@@ -9,11 +9,7 @@ export interface TargetEnvironmentProps {
   timeout: string;
 }
 
-const FORBIDDEN_PROD_PATTERNS: readonly RegExp[] = [
-  /prod/i,
-  /www\.palmeiras\.com\.br/i,
-  /1627138501/,
-];
+const FORBIDDEN_PROD_MARKERS = ['prod', 'www.palmeiras.com.br', '1627138501'] as const;
 
 const ENVIRONMENT_PRESETS: Record<EnvironmentName, TargetEnvironmentProps> = {
   hml_classic_elb: {
@@ -55,7 +51,8 @@ const ENVIRONMENT_PRESETS: Record<EnvironmentName, TargetEnvironmentProps> = {
 
 export function assertNotProd(value: unknown, context = 'target'): void {
   const text = String(value ?? '');
-  if (FORBIDDEN_PROD_PATTERNS.some((pattern) => pattern.test(text))) {
+  const normalized = text.toLowerCase();
+  if (FORBIDDEN_PROD_MARKERS.some((marker) => normalized.includes(marker))) {
     throw new ForbiddenProductionTargetError(context, text);
   }
 }

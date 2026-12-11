@@ -172,7 +172,7 @@ def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = Fa
         tests_ts = sorted(TESTS_DIR.rglob("*.ts"))
         check_secrets_and_prod(src_ts, check_prod=True, allowed_prod_files=ALLOWED_PROD_BLOCKLIST_FILES)
         check_secrets_and_prod(tests_ts, check_prod=False)
-        run_cmd(["npm", "audit", "--audit-level=high"])
+        run_cmd(["npm", "audit"])
         run_cmd([sys.executable, "linters/quality/runtime_licenses.py", "npm"])
         return
 
