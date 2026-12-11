@@ -241,11 +241,8 @@ jobs:
           node-version: "24"
       - name: Instalar Grafana k6
         uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1
-      - name: Instalar ShellCheck
-        shell: bash
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y shellcheck
+      - name: Verificar ShellCheck do runner
+        run: shellcheck --version
       - name: Instalar dependências Python
         run: |
           python -m pip install --upgrade pip
