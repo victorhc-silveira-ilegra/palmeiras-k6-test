@@ -4,6 +4,9 @@
   "private": true,
   "description": "Suite de testes de carga e resiliencia em HML para a infraestrutura do Palmeiras",
   "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "lint": "eslint src tests",
     "typecheck": "tsc --noEmit",
@@ -15,9 +18,9 @@
     "@eslint/js": "^9.15.0",
     "@typescript-eslint/eslint-plugin": "^8.15.0",
     "@typescript-eslint/parser": "^8.15.0",
-    "@vitest/coverage-v8": "^2.1.5",
+    "@vitest/coverage-v8": "5.1.2",
     "eslint": "^9.15.0",
     "typescript": "^5.7.2",
-    "vitest": "^2.1.5"
+    "vitest": "5.1.2"
   }
 }

@@ -65,13 +65,16 @@ print(json.dumps({'load':os.getloadavg(),'php_services':services,'upstream_socke
 
 
 def inspect_host(client, topology: dict, host_id: str, start: dt.datetime, end: dt.datetime) -> dict:
+    """Coleta detalhes de uma origem de homologação para diagnóstico."""
     members = {host["InstanceId"] for host in topology["instances"]}
     if host_id not in members:
         raise ValueError("Instância fora da descoberta atual de HML.")
     script = "START=" + repr(start.isoformat()) + "\nEND=" + repr(end.isoformat()) + REMOTE
     try:
         command = client.call(
-            "ssm", "send-command", instance_ids=[host_id],
+            "ssm",
+            "send-command",
+            instance_ids=[host_id],
             document_name="AWS-RunShellScript",
             parameters={"commands": ["python3 - <<'HML_INSPECT'\n" + script + "\nHML_INSPECT"]},
             timeout_seconds=30,
@@ -80,7 +83,10 @@ def inspect_host(client, topology: dict, host_id: str, start: dt.datetime, end: 
         while time.monotonic() < deadline:
             try:
                 result = client.call(
-                    "ssm", "get-command-invocation", command_id=command, instance_id=host_id,
+                    "ssm",
+                    "get-command-invocation",
+                    command_id=command,
+                    instance_id=host_id,
                 )
             except RuntimeError as exc:
                 if "InvocationDoesNotExist" not in str(exc):

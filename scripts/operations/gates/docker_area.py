@@ -15,6 +15,7 @@ HADOLINT_CFG = DOCKER_DIR / ".hadolint.yaml"
 
 
 def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = False) -> None:
+    """Executa a etapa solicitada pelo runner compartilhado de qualidade."""
     _ = coverage_fail_under, light_clean
     docker_files = [
         DOCKERFILE,
@@ -76,7 +77,24 @@ def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = Fa
 
     if stage == "build":
         print("=== [Docker | Build] ===")
-        run_cmd(["docker", "build", "-f", DOCKERFILE.relative_to(ROOT).as_posix(), "-t", "palmeiras-k6:ci", "."])
+        image = "palmeiras-k6:ci"
+        run_cmd(["docker", "build", "-f", DOCKERFILE.relative_to(ROOT).as_posix(), "-t", image, "."])
+        run_cmd(["docker", "run", "--rm", "--network", "none", image, "inspect", "src/presentation/scenarios/smoke.ts"])
+        run_cmd(["trivy", "image", "--scanners", "vuln", "--severity", "CRITICAL", "--exit-code", "1", image])
+        run_cmd(
+            [
+                "trivy",
+                "image",
+                "--scanners",
+                "vuln",
+                "--severity",
+                "HIGH",
+                "--ignore-unfixed",
+                "--exit-code",
+                "1",
+                image,
+            ]
+        )
         return
 
     if stage == "clean":

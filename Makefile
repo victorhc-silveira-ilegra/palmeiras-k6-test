@@ -105,7 +105,7 @@ help:
 
 app-install install:
 	@test -d .venv || python3 -m venv .venv
-	.venv/bin/python -m pip install pre-commit==4.6.2
+	.venv/bin/python -m pip install -r requirements-dev.txt
 	npm ci --no-audit --no-fund
 
 app-lint lint:

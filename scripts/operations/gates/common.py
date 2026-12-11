@@ -30,6 +30,7 @@ ALLOWED_PROD_BLOCKLIST_FILES = {
 
 
 def resolve_tool(name: str) -> str | None:
+    """Localiza a ferramenta no PATH ou no diretório local de utilitários."""
     found = shutil.which(name)
     if found:
         return found
@@ -40,6 +41,7 @@ def resolve_tool(name: str) -> str | None:
 
 
 def require_tool(name: str) -> str:
+    """Resolve o executável obrigatório e informa a dependência ausente."""
     tool = resolve_tool(name)
     if tool is None:
         raise RuntimeError(f"{name} ausente. Instale a ferramenta e adicione-a ao PATH.")
@@ -47,6 +49,7 @@ def require_tool(name: str) -> str:
 
 
 def run_cmd(cmd: list[str], allow_fail: bool = False) -> subprocess.CompletedProcess[str]:
+    """Executa o comando do gate e conserva a saída para diagnóstico."""
     print(f"[RUN] {' '.join(cmd)}")
     proc = subprocess.run([require_tool(cmd[0]), *cmd[1:]], cwd=ROOT, text=True, capture_output=True)
     if proc.stdout:
@@ -59,6 +62,7 @@ def run_cmd(cmd: list[str], allow_fail: bool = False) -> subprocess.CompletedPro
 
 
 def check_no_emojis(paths: list[Path]) -> None:
+    """Reprova arquivos que usam emojis no escopo de engenharia."""
     for path in paths:
         if not path.is_file():
             continue
@@ -74,6 +78,7 @@ def check_secrets_and_prod(
     check_prod: bool = True,
     allowed_prod_files: set[str] | None = None,
 ) -> None:
+    """Inspeciona arquivos por indícios de segredos e destinos proibidos."""
     allowed = allowed_prod_files or set()
     for path in paths:
         if not path.is_file():

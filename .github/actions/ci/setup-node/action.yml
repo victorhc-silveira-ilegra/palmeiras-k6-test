@@ -5,12 +5,12 @@ runs:
   using: composite
   steps:
     - name: Configurar Node.js
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
       with:
-        node-version: "20"
+        node-version: "24"
         cache: npm
     - name: Configurar Python
-      uses: actions/setup-python@v5
+      uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
       with:
         python-version: "3.13"
     - name: Instalar dependencias Node

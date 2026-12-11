@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 import re
 import shutil
-from pathlib import Path
 
 from operations.gates.common import (
     ALLOWED_PROD_BLOCKLIST_FILES,
@@ -18,6 +17,7 @@ from operations.gates.common import (
 
 
 def has_ts_comments(content: str) -> list[int]:
+    """Localiza ocorrências de comentários nas fontes TypeScript avaliadas."""
     lines_with_comments: list[int] = []
     i = 0
     n = len(content)
@@ -157,6 +157,7 @@ def _verify_markdown_links() -> None:
 
 
 def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = False) -> None:
+    """Executa a etapa solicitada pelo runner compartilhado de qualidade."""
     if stage == "lint":
         print("=== [TypeScript | Lint] ===")
         _verify_ts_source_rules()
@@ -170,7 +171,7 @@ def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = Fa
         tests_ts = sorted(TESTS_DIR.rglob("*.ts"))
         check_secrets_and_prod(src_ts, check_prod=True, allowed_prod_files=ALLOWED_PROD_BLOCKLIST_FILES)
         check_secrets_and_prod(tests_ts, check_prod=False)
-        run_cmd(["npm", "audit", "--omit=dev", "--audit-level=high"])
+        run_cmd(["npm", "audit", "--audit-level=high"])
         return
 
     if stage == "test":
@@ -197,6 +198,7 @@ def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = Fa
         return
 
     if stage == "validate":
+        run_cmd(["sha256sum", "--check", "vendor/SHA256SUMS"])
         print("=== [TypeScript | Validate] ===")
         for json_path in (
             ROOT / "package.json",

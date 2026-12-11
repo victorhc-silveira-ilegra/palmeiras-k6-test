@@ -12,11 +12,11 @@ if str(_SCRIPTS_ROOT) not in sys.path:
 
 from operations.gates import AREAS, STAGES, run_area_stage
 
-
 PIPELINE_STAGES = ("lint", "validate", "security", "test", "build")
 
 
 def main() -> int:
+    """Processa a entrada da CLI e sinaliza o resultado pelo código de saída."""
     parser = argparse.ArgumentParser(description="Gates de qualidade")
     parser.add_argument("--area", choices=[*AREAS, "all"], default="all")
     parser.add_argument("--stage", choices=STAGES, default="all")

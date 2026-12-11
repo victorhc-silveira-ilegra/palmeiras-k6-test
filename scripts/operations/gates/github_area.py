@@ -33,6 +33,7 @@ def _verify_naming_parity() -> None:
 
 
 def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = False) -> None:
+    """Executa a etapa solicitada pelo runner compartilhado de qualidade."""
     _ = coverage_fail_under, light_clean
     gh_files = sorted([p for p in GITHUB_DIR.rglob("*") if p.is_file()])
     agent_files = sorted([p for p in AGENTS_DIR.rglob("*") if p.is_file()])
@@ -66,7 +67,6 @@ def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = Fa
             RELEASE_TEMPLATE,
             GITHUB_DIR / "actions" / "ci" / "setup-node" / "action.yml",
             GITHUB_DIR / "actions" / "ci" / "validate-commitlint" / "action.yml",
-            GITHUB_DIR / "actions" / "ci" / "sync-tags" / "action.yml",
             GITHUB_DIR / "actions" / "ci" / "release" / "action.yml",
             GITHUB_DIR / "actions" / "shared" / "pipeline-summary" / "action.yml",
             AGENTS_DIR / "README.md",

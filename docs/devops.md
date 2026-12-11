@@ -18,6 +18,18 @@ No GitHub Actions, Commitlint valida as mensagens em ordem e bloqueia os jobs se
 
 Vitest exige 100% de linhas, desvios, funções e instruções. O gate de Scripts executa os testes Python de operações e a checagem anti-PROD. O build Docker gera localmente a imagem `palmeiras-k6:ci`.
 
+## Proteção, documentação e artefatos
+
+O check `CI - Gate obrigatório` exige sucesso explícito de todos os jobs de qualidade para permitir a integração em `main`. A release publica uma tag no commit aprovado e registra o histórico nas notas do GitHub Releases. A branch principal recebe alterações de código pelo fluxo de PR.
+
+Ruff verifica estilo e formato e Vulture verifica código não usado dentro do escopo Python do projeto. Interrogate exige 100% de docstrings nos símbolos públicos da aplicação e das automações. Testes, nomes privados, métodos especiais e funções locais aninhadas ficam fora do escopo de documentação.
+
+Os builds arquivam seus artefatos e inventários de dependências. Em pushes para `main`, o job de proveniência atesta os artefatos e os SBOMs antes da release.
+
+O Python operacional publica um relatório separado de cobertura de linhas e desvios. O gate de 100% de execução continua aplicado ao escopo TypeScript. O Node.js 24 executa o Vitest e a auditoria npm, incluindo as dependências de desenvolvimento.
+
+O gate Docker constrói a imagem e faz smoke sem acesso à rede. Trivy bloqueia vulnerabilidades críticas e vulnerabilidades altas com correção disponível. O relatório completo de achados altos e críticos acompanha o artefato do CI.
+
 ## Comandos de operação em HML
 
 ```bash

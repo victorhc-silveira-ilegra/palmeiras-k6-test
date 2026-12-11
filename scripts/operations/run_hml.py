@@ -7,21 +7,18 @@ import argparse
 import datetime as dt
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import uuid
 from zoneinfo import ZoneInfo
 
-from hml_context import Aws, ROOT, UTC, discover, sanitize
+from hml_context import ROOT, UTC, Aws, discover, sanitize
 
-SCENARIOS = {
-    path.stem for path in (ROOT / "src/presentation/scenarios").glob("*.ts")
-    if not path.name.startswith("_")
-}
+SCENARIOS = {path.stem for path in (ROOT / "src/presentation/scenarios").glob("*.ts") if not path.name.startswith("_")}
 
 
 def run(args, topology, manifest, save):
+    """Executa a operação com as opções já processadas pela CLI."""
     extra = args.k6_args
     if extra[:1] == ["--"]:
         extra = extra[1:]
@@ -56,9 +53,13 @@ def run(args, topology, manifest, save):
     manifest["started_at_brt"] = dt.datetime.now(ZoneInfo("America/Sao_Paulo")).isoformat()
     save()
     values = {
-        "TARGET_ENV": target, "TARGET_URL": url, "HML_ALB_IP": ip,
-        "SMOKE_MULTI_PROXY_IP": "", "HML_RUN_ID": manifest["run_id"],
-        "HML_ROUTE": route, "HML_TOPOLOGY": topology["mode"],
+        "TARGET_ENV": target,
+        "TARGET_URL": url,
+        "HML_ALB_IP": ip,
+        "SMOKE_MULTI_PROXY_IP": "",
+        "HML_RUN_ID": manifest["run_id"],
+        "HML_ROUTE": route,
+        "HML_TOPOLOGY": topology["mode"],
         "HML_RUN_STARTED_AT": manifest["started_at_utc"],
     }
     params = list(extra)
@@ -66,41 +67,71 @@ def run(args, topology, manifest, save):
         params.extend(["-e", f"{key}={value}"])
     if target == "hml_alb" and topology["mode"] == "current":
         from alb_smoke import run_private_alb
+
         return run_private_alb(args, topology, manifest, save, params, invoke)
     if target in ("hml_ec2_direct", "ec2_direct") and not url:
         from ec2_smoke import run_tunnel_smoke
+
         def record_host(instance):
             manifest["selected_instance"] = instance
             save()
+
         def execute(binary, tunnel_url, forwarded, scenario):
-            forwarded = [*forwarded, "-e", "TARGET_URL=" + tunnel_url,
-                         "-e", "HML_ALB_IP=", "-e", "SMOKE_MULTI_PROXY_IP="]
+            forwarded = [
+                *forwarded,
+                "-e",
+                "TARGET_URL=" + tunnel_url,
+                "-e",
+                "HML_ALB_IP=",
+                "-e",
+                "SMOKE_MULTI_PROXY_IP=",
+            ]
             return invoke(args, forwarded)
+
         return run_tunnel_smoke(args.k6, params, args.scenario, topology, record_host, execute)
     return invoke(args, params)
 
 
 def invoke(args, params):
+    """Despacha a execução k6 no modo local ou contêiner selecionado."""
     prefix = [args.k6]
     if getattr(args, "docker", False):
         prefix = [
-            "docker", "compose", "--env-file", str(ROOT / ".env"),
-            "-f", str(ROOT / "infra/docker/docker-compose.yml"),
-            "--project-directory", str(ROOT), "run", "--rm", "palmeiras-k6",
+            "docker",
+            "compose",
+            "--env-file",
+            str(ROOT / ".env"),
+            "-f",
+            str(ROOT / "infra/docker/docker-compose.yml"),
+            "--project-directory",
+            str(ROOT),
+            "run",
+            "--rm",
+            "palmeiras-k6",
         ]
     return subprocess.run(
-        [*prefix, "run", *params, f"src/presentation/scenarios/{args.scenario}.ts"], cwd=ROOT,
+        [*prefix, "run", *params, f"src/presentation/scenarios/{args.scenario}.ts"],
+        cwd=ROOT,
     ).returncode
 
 
 def main(argv=None):
+    """Processa a entrada da CLI e sinaliza o resultado pelo código de saída."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--k6", default="k6")
     parser.add_argument("--docker", action="store_true")
     parser.add_argument("--scenario", default="smoke")
-    parser.add_argument("--target", default="azion_edge", choices=[
-        "azion_edge", "hml_alb", "hml_classic_elb", "hml_ec2_direct", "ec2_direct",
-    ])
+    parser.add_argument(
+        "--target",
+        default="azion_edge",
+        choices=[
+            "azion_edge",
+            "hml_alb",
+            "hml_classic_elb",
+            "hml_ec2_direct",
+            "ec2_direct",
+        ],
+    )
     parser.add_argument("--target-url", default="")
     parser.add_argument("k6_args", nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
@@ -112,18 +143,23 @@ def main(argv=None):
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / f"{run_id}.json"
     manifest = {
-        "run_id": run_id, "account": topology["account"], "region": topology["region"],
-        "topology_mode": topology["mode"], "scenario": args.scenario,
+        "run_id": run_id,
+        "account": topology["account"],
+        "region": topology["region"],
+        "topology_mode": topology["mode"],
+        "scenario": args.scenario,
         "alb_arn": topology["alb"]["LoadBalancerArn"],
         "target_group_arn": topology["target_group"]["TargetGroupArn"],
         "instance_ids": [host["InstanceId"] for host in topology["instances"]],
         "status": "running",
         "started_at_utc": dt.datetime.now(UTC).isoformat(),
     }
+
     def save():
         temporary = path.with_suffix(".tmp")
         temporary.write_text(json.dumps(manifest, indent=2))
         os.replace(temporary, path)
+
     result = 1
     try:
         print(f"Rodada {run_id} | cenário {args.scenario} | destino {args.target}", flush=True)

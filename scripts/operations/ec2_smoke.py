@@ -9,36 +9,57 @@ import re
 import signal
 import socket
 import subprocess
+import sys
 import tempfile
 import time
-import sys
 
 from hml_context import Aws, discover, online_instance
 
+
 def wait_for_tunnel(port: int, process: subprocess.Popen) -> None:
+    """Aguarda até que a porta local do túnel esteja acessível."""
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
         try:
             with socket.create_connection(("127.0.0.1", port), timeout=0.2):
                 return
-        except OSError:
+        except OSError as error:
             if process.poll() not in (None, 0):
-                raise RuntimeError("O túnel SSM falhou ao iniciar.")
+                raise RuntimeError("O túnel SSM falhou ao iniciar.") from error
             time.sleep(0.2)
     raise RuntimeError("O túnel SSM não abriu a porta local em 30 segundos.")
 
 
 def run_smoke(binary: str, target: str, args: list[str], scenario: str = "smoke") -> int:
-    return subprocess.run([
-        binary, "run", *args, "-e", "TARGET_ENV=hml_ec2_direct",
-        "-e", "SMOKE_MULTI_PROXY_IP=", "-e", "HML_ALB_IP=", "-e", "TARGET_URL=" + target,
-         f"src/presentation/scenarios/{scenario}.ts",
-    ]).returncode
+    """Executa a validação funcional do cenário de homologação."""
+    return subprocess.run(
+        [
+            binary,
+            "run",
+            *args,
+            "-e",
+            "TARGET_ENV=hml_ec2_direct",
+            "-e",
+            "SMOKE_MULTI_PROXY_IP=",
+            "-e",
+            "HML_ALB_IP=",
+            "-e",
+            "TARGET_URL=" + target,
+            f"src/presentation/scenarios/{scenario}.ts",
+        ]
+    ).returncode
 
 
-def run_tunnel_smoke(binary: str, args: list[str], scenario: str = "smoke",
-                     topology: dict | None = None, on_start=None, execute=None,
-                     remote_host: str | None = None) -> int:
+def run_tunnel_smoke(
+    binary: str,
+    args: list[str],
+    scenario: str = "smoke",
+    topology: dict | None = None,
+    on_start=None,
+    execute=None,
+    remote_host: str | None = None,
+) -> int:
+    """Executa a validação funcional usando o túnel SSM preparado."""
     client = Aws()
     topology = topology or discover(client)
     instance = online_instance(client, topology)
@@ -55,11 +76,24 @@ def run_tunnel_smoke(binary: str, args: list[str], scenario: str = "smoke",
         document += "ToRemoteHost"
         parameters["host"] = [remote_host]
     with tempfile.TemporaryFile(mode="w+") as log:
-        process = subprocess.Popen([
-            "aws", "ssm", "start-session", "--region", region,
-            "--target", instance, "--document-name", document,
-            "--parameters", json.dumps(parameters),
-        ], stdout=log, stderr=log, start_new_session=True)
+        process = subprocess.Popen(
+            [
+                "aws",
+                "ssm",
+                "start-session",
+                "--region",
+                region,
+                "--target",
+                instance,
+                "--document-name",
+                document,
+                "--parameters",
+                json.dumps(parameters),
+            ],
+            stdout=log,
+            stderr=log,
+            start_new_session=True,
+        )
         try:
             wait_for_tunnel(port, process)
             return (execute or run_smoke)(binary, f"http://127.0.0.1:{port}", args, scenario)
@@ -77,15 +111,27 @@ def run_tunnel_smoke(binary: str, args: list[str], scenario: str = "smoke",
             output = log.read()
             session = re.search(r"SessionId:\s*([\w-]+)", output)
             if session:
-                subprocess.run([
-                    "aws", "ssm", "terminate-session", "--region", region,
-                    "--session-id", session.group(1), "--no-cli-pager",
-                ], capture_output=True, check=False)
+                subprocess.run(
+                    [
+                        "aws",
+                        "ssm",
+                        "terminate-session",
+                        "--region",
+                        region,
+                        "--session-id",
+                        session.group(1),
+                        "--no-cli-pager",
+                    ],
+                    capture_output=True,
+                    check=False,
+                )
             print("Encerrada a coleta pelo túnel SSM.", flush=True)
 
 
 def main() -> int:
+    """Processa a entrada da CLI e sinaliza o resultado pelo código de saída."""
     from run_hml import main as run_main
+
     return run_main(["--target", "hml_ec2_direct", *sys.argv[1:]])
 
 

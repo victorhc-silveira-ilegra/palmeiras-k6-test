@@ -4,15 +4,15 @@
 import argparse
 import datetime as dt
 import json
-from pathlib import Path
 import sys
 
-from hml_context import Aws, ROOT, UTC, discover, historical_topology, sanitize, source
+from hml_context import ROOT, UTC, Aws, discover, historical_topology, sanitize, source
 from hml_logs import azion_logs
 from hml_telemetry import collect, load_window
 
 
 def k6_results(manifest):
+    """Extrai os resultados k6 usados pelo diagnóstico de homologação."""
     matches = []
     for path in (ROOT / "reports").glob("summary-*.json"):
         data = json.loads(path.read_text())
@@ -25,18 +25,22 @@ def k6_results(manifest):
             for threshold, outcome in metric.get("thresholds", {}).items():
                 if not outcome["ok"]:
                     failed.append({"metric": name, "threshold": threshold})
-        matches.append({
-            "file": path.name, "scenario": scenario, "failed_thresholds": failed,
-            "transport_failures": metrics.get("edge_transport_drop", {}).get("values", {}).get("count", 0),
-            "http_504": metrics.get("gateway_timeout_504", {}).get("values", {}).get("count", 0),
-            "redirects_observed": metrics.get("prod_redirect_detected", {}).get("values", {}).get("count", 0),
-            "checks": metrics.get("checks", {}).get("values", {}),
-        })
+        matches.append(
+            {
+                "file": path.name,
+                "scenario": scenario,
+                "failed_thresholds": failed,
+                "transport_failures": metrics.get("edge_transport_drop", {}).get("values", {}).get("count", 0),
+                "http_504": metrics.get("gateway_timeout_504", {}).get("values", {}).get("count", 0),
+                "redirects_observed": metrics.get("prod_redirect_detected", {}).get("values", {}).get("count", 0),
+                "checks": metrics.get("checks", {}).get("values", {}),
+            }
+        )
     return matches
 
 
-
 def findings(manifest, results):
+    """Consolida as evidências coletadas para a saída de diagnóstico."""
     items = []
     if results["status"] != "ok":
         return ["Resumo k6 indisponível para esta rodada."]
@@ -58,6 +62,7 @@ def findings(manifest, results):
 
 
 def main():
+    """Processa a entrada da CLI e sinaliza o resultado pelo código de saída."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run", required=True)
     parser.add_argument("--azion-log")
@@ -77,9 +82,18 @@ def main():
     result["k6"] = source(lambda: k6_results(manifest))
     result["run_result"] = manifest["status"]
     result["findings"] = findings(manifest, result["k6"])
-    result["azion"] = source(lambda: azion_logs(
-        args.azion_log, start, end, result["alb_access_logs"],
-    )) if args.azion_log else {"status": "unavailable", "note": "Aguardando arquivo da equipe."}
+    result["azion"] = (
+        source(
+            lambda: azion_logs(
+                args.azion_log,
+                start,
+                end,
+                result["alb_access_logs"],
+            )
+        )
+        if args.azion_log
+        else {"status": "unavailable", "note": "Aguardando arquivo da equipe."}
+    )
     result["historical_instances"] = manifest["instance_ids"]
     result["correlation"] = {
         "status": "pending",

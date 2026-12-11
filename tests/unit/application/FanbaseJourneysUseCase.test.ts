@@ -99,6 +99,22 @@ describe('RunFanbaseJourneysUseCase', () => {
     );
   });
 
+  it.each([-1, undefined])('ignora midia com identificador %s', (featuredMedia) => {
+    const { journeys, transport, metrics } = setupUseCase((req) => ({
+      status: 200,
+      body: req.url.includes('/wp/v2/posts?per_page=8')
+        ? JSON.stringify([{ id: 10, featured_media: featuredMedia }])
+        : JSON.stringify({ id: 10, title: { rendered: 'OK' }, content: { rendered: 'Body' } }),
+      headers: {},
+      durationMs: 10,
+    }));
+
+    journeys.runNewsReaderJourney();
+
+    expect(transport.requests.some((r) => r.url.includes('/wp/v2/media/'))).toBe(false);
+    expect(metrics.journeyDurations).toHaveLength(1);
+  });
+
   it('executa jornada matchday e catalog/media completas', () => {
     const { journeys, metrics } = setupUseCase((req) => {
       if (req.url.includes('jogos-mes')) {

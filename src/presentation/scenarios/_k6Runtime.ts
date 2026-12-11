@@ -3,8 +3,8 @@ import { check } from 'k6';
 import { SharedArray } from 'k6/data';
 import http from 'k6/http';
 import { Counter, Rate, Trend } from 'k6/metrics';
-import { htmlReport } from 'https://raw.githubusercontent.com/benc-uk/k6-reporter/main/dist/bundle.js';
-import { textSummary } from 'https://jslib.k6.io/k6-summary/0.0.1/index.js';
+import { htmlReport } from '../../../vendor/k6-reporter/bundle.js';
+import { textSummary } from '../../../vendor/k6-summary/index.js';
 import { FanbaseModel, HmlDataset } from '../../domain/entities/JourneyModels.ts';
 import { createSummaryHandler } from '../../infrastructure/k6/K6ReporterAdapter.ts';
 import {

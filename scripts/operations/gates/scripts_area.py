@@ -15,6 +15,7 @@ LINTERS_DIR = ROOT / "linters"
 
 
 def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = False) -> None:
+    """Executa a etapa solicitada pelo runner compartilhado de qualidade."""
     _ = coverage_fail_under, light_clean
     script_files = [
         *sorted(
@@ -50,15 +51,52 @@ def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = Fa
         print("=== [Scripts | Lint] ===")
         check_no_emojis(script_files)
         run_cmd([require_tool("shellcheck"), *[p.relative_to(ROOT).as_posix() for p in sh_scripts]])
+        run_cmd([sys.executable, "-m", "ruff", "check", "scripts", "tests/operations"])
+        run_cmd([sys.executable, "-m", "ruff", "format", "--check", "scripts", "tests/operations"])
+        run_cmd([sys.executable, "-m", "vulture", "--min-confidence", "80", "scripts/operations"])
+        run_cmd([sys.executable, "-m", "interrogate", "--fail-under", "100", "scripts/operations"])
         return
 
     if stage == "security":
         print("=== [Scripts | Seguranca] ===")
         check_secrets_and_prod(script_files, check_prod=False)
+        run_cmd([sys.executable, "-m", "bandit", "-q", "-r", "scripts/operations", "--severity-level", "medium"])
         return
 
     if stage == "test":
-        run_cmd([sys.executable, "-m", "unittest", "discover", "-s", "tests/operations"])
+        report_dir = ROOT / "coverage"
+        report_dir.mkdir(exist_ok=True)
+        data_file = str(report_dir / ".coverage-operations")
+        run_cmd(
+            [
+                sys.executable,
+                "-m",
+                "coverage",
+                "run",
+                "--branch",
+                "--source=scripts/operations",
+                "--data-file",
+                data_file,
+                "-m",
+                "unittest",
+                "discover",
+                "-s",
+                "tests/operations",
+            ]
+        )
+        run_cmd(
+            [
+                sys.executable,
+                "-m",
+                "coverage",
+                "json",
+                "--data-file",
+                data_file,
+                "-o",
+                str(report_dir / "operations.json"),
+            ]
+        )
+        run_cmd([sys.executable, "-m", "coverage", "report", "--data-file", data_file])
         print("=== [Scripts | Testes] ===")
         run_cmd([sys.executable, "scripts/operations/clean_workspace.py", "--help"])
         run_cmd(["make", "-n", "WP_AUTH_COOKIE=", "WP_NONCE=", "hml-smoke", "hml-fanbase", "docker-smoke", "app-ci"])
