@@ -1,7 +1,7 @@
 # Palmeiras K6 Test (HML)
 
-[![Grafana k6](https://img.shields.io/badge/k6-v2.3.0-7D64FF?style=for-the-badge&logo=k6&logoColor=white)](https://k6.io/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.7%20strict-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](tsconfig.json)
+[![Grafana k6](https://img.shields.io/badge/k6-v2.4.0-7D64FF?style=for-the-badge&logo=k6&logoColor=white)](https://k6.io/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-6.0%20strict-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](tsconfig.json)
 [![Coverage](https://img.shields.io/badge/coverage-100%25%20branch-brightgreen?style=for-the-badge)](vitest.config.ts)
 [![ESLint](https://img.shields.io/badge/linter-eslint%20strict-4B32C3?style=for-the-badge&logo=eslint&logoColor=white)](eslint.config.mjs)
 [![Vitest](https://img.shields.io/badge/tests-vitest-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)](vitest.config.ts)
@@ -9,7 +9,7 @@
 [![Architecture](https://img.shields.io/badge/architecture-hexagonal%20%2F%20DDD-0A66C2?style=for-the-badge)](docs/arquitetura.md)
 [![Environment](https://img.shields.io/badge/environment-HML%20Only-success?style=for-the-badge)](.agents/rules/hml-safety.md)
 
-Suíte autônoma de testes de carga, estresse, resiliência e validação funcional projetada exclusivamente para o ambiente de **Homologação (HML)** da infraestrutura AWS e aplicação WordPress da Sociedade Esportiva Palmeiras. Opera com execução nativa de cenários TypeScript no **Grafana k6 v2.3.0**, invariantes determinísticas anti-PROD, simulação simultânea multi-persona da torcida, observabilidade semântica estruturada e Matriz de Qualidade Unificada de 5 estágios com meta inegociável de 100% de cobertura de código (`branch coverage`).
+Suíte autônoma de testes de carga, estresse, resiliência e validação funcional projetada exclusivamente para o ambiente de **Homologação (HML)** da infraestrutura AWS e aplicação WordPress da Sociedade Esportiva Palmeiras. Opera com execução nativa de cenários TypeScript no **Grafana k6 v2.4.0**, invariantes determinísticas anti-PROD, simulação simultânea multi-persona da torcida, observabilidade semântica estruturada e Matriz de Qualidade Unificada de 5 estágios com meta inegociável de 100% de cobertura de código (`branch coverage`).
 
 ## Visão Geral da Arquitetura
 
@@ -82,7 +82,7 @@ flowchart TD
 
 - Node.js 24 ou superior e npm
 - Python 3.13 ou superior
-- Grafana `k6` v2.3.0 ou superior
+- Grafana `k6` v2.4.0 ou superior
 - Docker com Buildx (para validação de contêiner) e AWS CLI (opcional, para scripts de recon e CloudWatch em HML)
 
 ### Inicialização do Ambiente
@@ -153,8 +153,8 @@ make docker-clean                        # Remove contêineres, redes e imagem l
 
 ## Integração Contínua e Harness de Agentes
 
-- **Matriz CI/CD**: Matriz de 4 áreas temáticas (`TypeScript/k6`, `Docker`, `GitHub`, `Scripts`) e 5 estágios determinísticos (`Lint`, `Security`, `Test`, `Validate`, `Build`) documentada em [docs/devops.md](docs/devops.md).
-- **Harness Universal de Agentes**: Regras de conduta, segurança HML e skills operacionais em [.agents/](.agents/README.md) e [AGENTS.md](AGENTS.md).
+- **Matriz CI/CD**: Matriz de 4 áreas temáticas (`TypeScript/k6`, `Docker`, `GitHub`, `Scripts`) e 5 estágios determinísticos (`Lint`, `Validate`, `Segurança`, `Testes`, `Build`) documentada em [docs/devops.md](docs/devops.md).
+- **Harness Universal de Agentes**: Regras de segurança HML e matriz de skills globais em [AGENTS.md](AGENTS.md).
 - **Documentação Técnica Completa**: Disponível no diretório [docs/](docs/README.md).
 
 

@@ -1,6 +1,6 @@
 # Engenharia de Software em TypeScript e k6
 
-Diretrizes formais de engenharia de software para o **Palmeiras K6 Test (HML)** cobrindo padrões arquiteturais, tipagem estrita TypeScript, isolamento do runtime `k6 v2.3.0` e garantias de qualidade.
+Diretrizes formais de engenharia de software para o **Palmeiras K6 Test (HML)** cobrindo padrões arquiteturais, tipagem estrita TypeScript, isolamento do runtime `k6 v2.4.0` e garantias de qualidade.
 
 ## 1. Princípios de Engenharia e Boas Práticas
 

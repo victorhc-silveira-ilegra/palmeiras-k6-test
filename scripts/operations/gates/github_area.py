@@ -69,13 +69,14 @@ def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = Fa
             GITHUB_DIR / "actions" / "ci" / "validate-commitlint" / "action.yml",
             GITHUB_DIR / "actions" / "ci" / "release" / "action.yml",
             GITHUB_DIR / "actions" / "shared" / "pipeline-summary" / "action.yml",
+            ROOT / "AGENTS.md",
+            ROOT / "GEMINI.md",
             AGENTS_DIR / "README.md",
             AGENTS_DIR / "rules" / "architecture.md",
+            AGENTS_DIR / "rules" / "git-workflow.md",
             AGENTS_DIR / "rules" / "testing-tdd.md",
             AGENTS_DIR / "rules" / "observability.md",
             AGENTS_DIR / "rules" / "hml-safety.md",
-            AGENTS_DIR / "skills" / "quality-gate" / "SKILL.md",
-            AGENTS_DIR / "skills" / "run-hml-suite" / "SKILL.md",
         )
         for req in required:
             if not req.is_file():
