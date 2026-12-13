@@ -26,7 +26,7 @@ Ruff verifica estilo e formato e Vulture verifica código não usado dentro do e
 
 Os builds arquivam seus artefatos e inventários de dependências. Em pushes para `main`, o job de proveniência atesta os artefatos e os SBOMs antes da release.
 
-O Python operacional publica um relatório separado de cobertura de linhas e desvios. O gate de 100% de execução continua aplicado ao escopo TypeScript. O Node.js 24 executa o Vitest e a auditoria npm, incluindo as dependências de desenvolvimento.
+O step `Testes | Scripts` exige 100% de linhas e desvios em `scripts/operations/`. O relatório de cobertura é publicado como artefato após a aprovação do gate. O Node.js 24 executa o Vitest e a auditoria npm, incluindo as dependências de desenvolvimento.
 
 O gate Docker constrói a imagem e faz smoke sem acesso à rede. Trivy bloqueia vulnerabilidades críticas e vulnerabilidades altas com correção disponível. O relatório completo de achados altos e críticos acompanha o artefato do CI.
 
@@ -63,5 +63,5 @@ O manifesto registra `connection_mode=ssm_private_alb`, `selected_instance` e `a
 - O Dependabot abre PRs semanais individuais de versões minor e patch para GitHub Actions e Python. A mesma regra vale para npm, com TypeScript limitado a patches da série 6.0 suportada pelo typescript-eslint. As imagens Docker recebem patches dentro da série atual. Migrações de versão fora dessas faixas passam por PR manual. A política de versões programadas preserva as atualizações de segurança, e todo PR passa pelos mesmos gates.
 - Os testes exigem 100% de cobertura nas linhas executáveis alteradas, além dos limiares globais existentes. O gate de mutação exige que os testes eliminem 100% dos mutantes no módulo crítico configurado.
 - TypeScript usa `tsc --noEmit`, ESLint para estilo, complexidade e regras de segurança, CodeQL, npm audit e Vitest. Stryker testa a política de segurança das respostas.
-- A cobertura global das automações Python é publicada separadamente. O gate de diff de operações exige 100% nas linhas executáveis alteradas nos scripts operacionais. Os próprios runners de qualidade são exercitados pelos testes de execução do CI.
+- O gate de cobertura global inclui os scripts operacionais, o orquestrador e os gates em `scripts/operations/`. O gate de diff continua exigindo 100% nas linhas executáveis alteradas em seu escopo.
 - Hadolint, Docker Compose e Trivy verificam o Dockerfile, a configuração e a imagem construída.
