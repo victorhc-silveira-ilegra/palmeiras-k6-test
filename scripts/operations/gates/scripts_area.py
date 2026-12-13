@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import json
 import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from operations.gates.common import (
     ROOT,
@@ -12,6 +15,68 @@ from operations.gates.common import (
 
 SCRIPTS_DIR = ROOT / "scripts"
 LINTERS_DIR = ROOT / "linters"
+
+
+def _require_complete_coverage(report: Path) -> None:
+    coverage = json.loads(report.read_text(encoding="utf-8"))
+    totals = coverage["totals"]
+    if (
+        not coverage["meta"]["branch_coverage"]
+        or not totals["num_statements"]
+        or not totals["num_branches"]
+        or totals["missing_lines"]
+        or totals["missing_branches"]
+    ):
+        raise RuntimeError("Cobertura global do Python operacional deve ser 100% em linhas e desvios.")
+
+
+def _test_python_operations() -> None:
+    report_dir = ROOT / "coverage"
+    report_dir.mkdir(exist_ok=True)
+    final_json = report_dir / "operations.json"
+    final_xml = report_dir / "operations.xml"
+    final_json.unlink(missing_ok=True)
+    final_xml.unlink(missing_ok=True)
+    with TemporaryDirectory(dir=report_dir) as temporary:
+        work = Path(temporary)
+        data_file = str(work / ".coverage-operations")
+        json_report = work / final_json.name
+        xml_report = work / final_xml.name
+        run_cmd(
+            [
+                sys.executable,
+                "-m",
+                "coverage",
+                "run",
+                "--branch",
+                "--source=scripts/operations",
+                "--data-file",
+                data_file,
+                "-m",
+                "pytest",
+                "-q",
+                "tests/operations",
+            ]
+        )
+        run_cmd([sys.executable, "-m", "coverage", "combine", "--data-file", data_file])
+        run_cmd(
+            [
+                sys.executable,
+                "-m",
+                "coverage",
+                "json",
+                "--data-file",
+                data_file,
+                "-o",
+                str(json_report),
+            ]
+        )
+        _require_complete_coverage(json_report)
+        run_cmd([sys.executable, "-m", "coverage", "report", "--data-file", data_file, "--fail-under=100"])
+        run_cmd([sys.executable, "-m", "coverage", "xml", "--data-file", data_file, "-o", str(xml_report)])
+        run_cmd(["bash", "linters/quality/coverage-diff.sh", sys.executable, str(xml_report), "operations"])
+        json_report.replace(final_json)
+        xml_report.replace(final_xml)
 
 
 def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = False) -> None:
@@ -68,42 +133,7 @@ def run_stage(stage: str, coverage_fail_under: int = 100, light_clean: bool = Fa
         return
 
     if stage == "test":
-        report_dir = ROOT / "coverage"
-        report_dir.mkdir(exist_ok=True)
-        data_file = str(report_dir / ".coverage-operations")
-        run_cmd(
-            [
-                sys.executable,
-                "-m",
-                "coverage",
-                "run",
-                "--branch",
-                "--source=scripts/operations",
-                "--data-file",
-                data_file,
-                "-m",
-                "pytest",
-                "-q",
-                "tests/operations",
-            ]
-        )
-        run_cmd([sys.executable, "-m", "coverage", "combine", "--data-file", data_file])
-        run_cmd(
-            [
-                sys.executable,
-                "-m",
-                "coverage",
-                "json",
-                "--data-file",
-                data_file,
-                "-o",
-                str(report_dir / "operations.json"),
-            ]
-        )
-        run_cmd([sys.executable, "-m", "coverage", "report", "--data-file", data_file])
-        xml_report = report_dir / "operations.xml"
-        run_cmd([sys.executable, "-m", "coverage", "xml", "--data-file", data_file, "-o", str(xml_report)])
-        run_cmd(["bash", "linters/quality/coverage-diff.sh", sys.executable, str(xml_report), "operations"])
+        _test_python_operations()
         print("=== [Scripts | Testes] ===")
         run_cmd([sys.executable, "scripts/operations/clean_workspace.py", "--help"])
         run_cmd(["make", "-n", "WP_AUTH_COOKIE=", "WP_NONCE=", "hml-smoke", "hml-fanbase", "docker-smoke", "app-ci"])
