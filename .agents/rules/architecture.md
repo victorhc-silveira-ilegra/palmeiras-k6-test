@@ -1,4 +1,10 @@
+---
+trigger: always_on
+---
+
 # Regra de Arquitetura Hexagonal e DDD
+
+Skills globais aplicáveis conforme a [matriz do projeto](../../AGENTS.md). `ddd-hexagonal-architect`, `typescript-pro`.
 
 1. O nucleo `src/domain/` nao pode importar nenhum modulo de `k6`, `node:*`, `application`, `infrastructure` ou `presentation`.
 2. A camada `src/application/` depende exclusivamente de `src/domain/` e define as interfaces (Portas) em `src/application/ports/`.

@@ -6,17 +6,18 @@ Este documento descreve a topologia de diretórios, convenções de empacotament
 
 ```text
 .
+├── AGENTS.md                             # Contrato local e matriz de skills globais
+├── GEMINI.md                             # Link simbólico para AGENTS.md
 ├── .agents/                               # Harness universal para LLMs e agentes autônomos
 │   ├── README.md                          # Manifesto e governança do harness
-│   ├── rules/                             # Regras de arquitetura, TDD, observabilidade e HML
-│   └── skills/                            # Habilidades operacionais (quality-gate, run-hml-suite)
+│   └── rules/                             # Regras de arquitetura, TDD, observabilidade e HML
 ├── .githooks/                             # Hooks de fallback local
 │   ├── commit-msg                         # Delega validacao para linters/git-hooks/commit-msg
 │   └── pre-commit                         # Aciona pre-commit run ou clean_workspace.py --stage pipeline
 ├── .github/                               # Governança de CI/CD
 │   ├── actions/
-│   │   ├── ci/                            # Composite Actions (commitlint, typescript, docker, github, scripts, release)
-│   │   └── shared/                        # README.md e pipeline-summary (GitHub Summary)
+│       ├── ci/                            # Composite Actions (commitlint, typescript, docker, github, scripts, release)
+│       └── shared/                        # README.md e pipeline-summary (GitHub Summary)
 │   └── workflows/
 │       ├── ci.yml                         # Pipeline CI/CD modular (NOME_DA_TECNOLOGIA | STEP) e semantic-release
 │       └── templates/release-announcement.yaml
@@ -49,13 +50,13 @@ Este documento descreve a topologia de diretórios, convenções de empacotament
 ├── scripts/                               # Scripts operacionais e quality gate
 │   ├── README.md                          # Documentação dos scripts
 │   ├── operations/
-│   │   ├── clean_workspace.py             # Orquestrador CI/CD por área e estágio (--stage pipeline)
-│   │   ├── gates/                         # Módulos por área (typescript, docker, github, scripts)
-│   │   ├── hml_context.py                 # Descoberta segura e resolução de recursos AWS HML
-│   │   ├── run_hml.py                     # Controlador de execução k6 e gravação de manifestos
-│   │   ├── ec2_smoke.py                   # Túnel SSM efêmero para execução direta na EC2
-│   │   ├── diagnose_hml.py                # Diagnóstico e correlação entre k6, ALB e Azion
-│   │   └── hml_telemetry.py               # Coleta e monitoramento contínuo CloudWatch/SSM
+│       ├── clean_workspace.py             # Orquestrador CI/CD por área e estágio (--stage pipeline)
+│       ├── gates/                         # Módulos por área (typescript, docker, github, scripts)
+│       ├── hml_context.py                 # Descoberta segura e resolução de recursos AWS HML
+│       ├── run_hml.py                     # Controlador de execução k6 e gravação de manifestos
+│       ├── ec2_smoke.py                   # Túnel SSM efêmero para execução direta na EC2
+│       ├── diagnose_hml.py                # Diagnóstico e correlação entre k6, ALB e Azion
+│       └── hml_telemetry.py               # Coleta e monitoramento contínuo CloudWatch/SSM
 │   ├── recon-hml.sh                       # Levantamento read-only de recursos AWS HML
 │   └── cloudwatch-summary.sh              # Correlação de métricas CloudWatch e ALB
 ├── src/                                   # Código-fonte organizado em camadas DDD/Hexagonal
@@ -70,7 +71,7 @@ Este documento descreve a topologia de diretórios, convenções de empacotament
 │   ├── helpers/                           # Fakes e stubs em memória compartilhados nos testes
 │   ├── unit/                              # Testes unitários isolados (domain e application)
 │   ├── integration/                       # Testes de integração de adaptadores e container
-│   │   └── README.md                      # Documentação dos testes de integração
+│       └── README.md                      # Documentação dos testes de integração
 │   └── operations/                        # Testes em Python do runner, fixtures AWS e túneis SSM
 ├── AGENTS.md                              # Diretrizes canônicas para agentes inteligentes
 ├── .dockerignore                          # Exclusões do contexto de build Docker
@@ -95,4 +96,4 @@ Este documento descreve a topologia de diretórios, convenções de empacotament
    - O módulo [createRuntimeContainer.ts](../src/presentation/composition/createRuntimeContainer.ts) atua como o único Composition Root do sistema: instancia `Settings`, cria `TargetEnvironment` e `FanbaseAllocation`, injeta os adaptadores `k6` e retorna os casos de uso prontos para consumo pelos cenários em `src/presentation/scenarios/*.ts`.
 3. **Resolução de Módulos (Imports TypeScript)**:
    - Todos os imports relativos em `src/` e `tests/` utilizam explicitamente a extensão `.ts` com `allowImportingTsExtensions: true` no `tsconfig.json` e `rewriteRelativeImportExtensions: true` no `tsconfig.build.json`.
-   - Esse contrato assegura execução simultânea sem etapa prévia de transpilação tanto pelo motor TypeScript do `k6 v2.3.0` quanto pelo `Vitest` e compilação limpa via `tsc`.
+   - Esse contrato assegura execução simultânea sem etapa prévia de transpilação tanto pelo motor TypeScript do `k6 v2.4.0` quanto pelo `Vitest` e compilação limpa via `tsc`.

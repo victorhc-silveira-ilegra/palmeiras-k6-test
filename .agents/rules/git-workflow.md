@@ -1,4 +1,10 @@
+---
+trigger: always_on
+---
+
 # Diretrizes de Git e Commits em Português do Brasil (PT-BR)
+
+Skills globais aplicáveis conforme a [matriz do projeto](../../AGENTS.md). `github-actions`, `finishing-a-development-branch`.
 
 Todas as interações com o controle de versão neste repositório devem seguir rigorosamente o padrão **Conventional Commits** redigido exclusivamente em **Português do Brasil (PT-BR)**.
 
