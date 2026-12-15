@@ -4,7 +4,7 @@ trigger: always_on
 
 # Regra de TDD e Cobertura de 100 Por Cento
 
-Skills globais aplicáveis conforme a [matriz do projeto](../../AGENTS.md). `test-driven-development`, `vitest-skill`, `zero-defect-quality-gate`.
+Skills globais aplicáveis conforme a [matriz do projeto](../../AGENTS.md). `test-driven-development`, `vitest-skill`.
 
 1. Novas regras de dominio ou casos de uso devem iniciar pelos testes automatizados em `tests/unit/` antes da implementacao.
 2. Adaptadores em `src/infrastructure/` e o Composition Root devem ser cobertos por testes de integracao em `tests/integration/`.

@@ -4,7 +4,7 @@ trigger: always_on
 
 # Regra Invariante de Seguranca Anti-PROD (Somente HML)
 
-Skills globais aplicáveis conforme a [matriz do projeto](../../AGENTS.md). `k6-load-testing`, `k6-sre-performance`, `aws-observability`.
+Skills globais aplicáveis conforme a [matriz do projeto](../../AGENTS.md). `k6-load-testing`, `aws-observability`.
 
 1. E terminantemente proibido direcionar qualquer execucao ou script para o ambiente de producao (`www.palmeiras.com.br`, `Prod-Site-Azion`, `prod_alb`, `1627138501`).
 2. O Value Object `TargetEnvironment` deve abortar imediatamente (`ForbiddenProductionTargetError`) caso `TARGET_ENV`, `baseUrl` ou `hostHeader` contenham qualquer padrao proibido de producao.
