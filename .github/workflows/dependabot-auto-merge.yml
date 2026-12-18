@@ -1,0 +1,78 @@
+name: Integração automática de patches do Dependabot
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  merge:
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency:
+      group: dependabot-merge-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+      checks: read
+      statuses: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      PR_HEAD: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Verificar metadados do Dependabot
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+      - name: Confirmar que todas as atualizações são patches
+        id: eligibility
+        env:
+          DEPENDENCIES: ${{ steps.metadata.outputs.updated-dependencies-json }}
+        run: |
+          if jq -e '
+            type == "array" and length > 0 and
+            all(.[]; .updateType == "version-update:semver-patch")
+          ' <<< "$DEPENDENCIES" >/dev/null; then
+            echo "patch=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Aguardar os checks e integrar a revisão verificada
+        if: steps.eligibility.outputs.patch == 'true'
+        id: merge
+        run: |
+          while true; do
+            pr=$(gh pr view "$PR_NUMBER" --json baseRefName,headRefOid,mergeStateStatus,state,isDraft)
+            if ! jq -e --arg head "$PR_HEAD" '
+              .state == "OPEN" and .baseRefName == "main" and
+              .headRefOid == $head and (.isDraft | not)
+            ' <<< "$pr" >/dev/null; then
+              exit 0
+            fi
+
+            case "$(jq -r .mergeStateStatus <<< "$pr")" in
+              CLEAN) break ;;
+              BEHIND|DIRTY|DRAFT) exit 0 ;;
+              *) sleep 30 ;;
+            esac
+          done
+
+          result=$(gh api --method PUT "repos/$GH_REPO/pulls/$PR_NUMBER/merge" \
+            -f sha="$PR_HEAD" -f merge_method=rebase)
+          merge_sha=$(jq -er 'select(.merged == true) | .sha | select(test("^[0-9a-f]{40}$"))' <<< "$result")
+          echo "sha=$merge_sha" >> "$GITHUB_OUTPUT"
+
+      - name: Disparar o CI/CD após a integração
+        if: steps.merge.outputs.sha != ''
+        env:
+          MERGE_SHA: ${{ steps.merge.outputs.sha }}
+        run: |
+          gh api --method POST "repos/$GH_REPO/dispatches" \
+            -f event_type=dependabot_patch_merged -f "client_payload[merge_sha]=$MERGE_SHA"
