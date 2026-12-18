@@ -6,9 +6,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  repository_dispatch:
+    types: [dependabot_patch_merged]
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.event.client_payload.merge_sha || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -19,6 +21,8 @@ env:
 
 jobs:
   commitlint:
+    outputs:
+      skip_release: ${{ steps.merge_revision.outputs.skip_release }}
     name: CI - Commitlint
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -28,6 +32,17 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Confirmar a integração na main
+        id: merge_revision
+        if: github.event_name == 'repository_dispatch'
+        env:
+          MERGE_SHA: ${{ github.event.client_payload.merge_sha }}
+        run: |
+          [[ "$GITHUB_REF" == refs/heads/main && "$MERGE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$MERGE_SHA" HEAD
+          if [[ "$(git show -s --format=%B "$MERGE_SHA")" == *'[skip-cd]'* ]]; then
+            echo "skip_release=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Validar mensagens | Commitlint
         uses: ./.github/actions/ci/validate-commitlint
       - name: Instalar gitleaks
@@ -342,7 +357,7 @@ jobs:
   provenance:
     name: CI - Proveniência
     needs: [commitlint, typescript, docker, github, scripts, sast-python, sast-typescript]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'repository_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -377,11 +392,11 @@ jobs:
 
   release:
     name: CI - Release
-    needs: provenance
+    needs: [commitlint, provenance]
     if: >-
-      github.event_name == 'push' &&
       github.ref == 'refs/heads/main' &&
-      !contains(github.event.head_commit.message, '[skip-cd]')
+      ((github.event_name == 'push' && !contains(github.event.head_commit.message, '[skip-cd]')) ||
+       (github.event_name == 'repository_dispatch' && needs.commitlint.outputs.skip_release != 'true'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
