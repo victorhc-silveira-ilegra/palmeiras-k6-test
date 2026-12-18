@@ -4,7 +4,7 @@ Especificações técnicas de empacotamento e execução do **Palmeiras K6 Test 
 
 ## 1. Topologia de Execução e Rede
 
-O contêiner utiliza a imagem oficial `grafana/k6:2.4.0` empacotada pelo [Dockerfile](../infra/docker/Dockerfile) em `infra/docker/` (governado por [.hadolint.yaml](../infra/docker/.hadolint.yaml)):
+O contêiner compila o código oficial do k6 2.4.0 com Go 1.27.5 e `golang.org/x/net` 0.64.0. O estágio de execução usa Alpine 3.24.4 e recebe as atualizações da série durante o build. As duas imagens base são fixadas por digest no [Dockerfile](../infra/docker/Dockerfile) em `infra/docker/` (governado por [.hadolint.yaml](../infra/docker/.hadolint.yaml)):
 
 - **Alvo Padrão Isolado para HML**: A imagem define `ENV TARGET_ENV=azion_edge`, mantendo a política estrita anti-PROD tanto no ambiente do contêiner quanto no núcleo de domínio (`TargetEnvironment`).
 - **Conectividade de Saída**: Opera com rede padrão bridge ou host conforme necessidade da estação de testes para alcançar o ALB `teste-multi-proxy`, túnel SSM ou borda Azion em execuções autorizadas.
