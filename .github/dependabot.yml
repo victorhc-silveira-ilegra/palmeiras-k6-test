@@ -9,6 +9,9 @@ updates:
       interval: "weekly"
     commit-message:
       prefix: "chore(deps)"
+    groups:
+      codeql:
+        patterns: ["github/codeql-action", "github/codeql-action/*"]
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
@@ -27,6 +30,9 @@ updates:
       interval: "weekly"
     commit-message:
       prefix: "chore(deps)"
+    groups:
+      typescript-eslint:
+        patterns: ["@typescript-eslint/eslint-plugin", "@typescript-eslint/parser"]
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
