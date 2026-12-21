@@ -1,23 +1,23 @@
 name: Integração automática de patches do Dependabot
 
 on:
-  pull_request_target:
-    branches: [main]
-    types: [opened, reopened, synchronize, ready_for_review]
+  workflow_run:
+    workflows: [CI/CD - Pipeline principal]
+    types: [completed]
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   merge:
     if: >-
-      github.event.pull_request.user.login == 'dependabot[bot]' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      !github.event.pull_request.draft
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.actor.login == 'dependabot[bot]' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 5
     concurrency:
-      group: dependabot-merge-${{ github.event.pull_request.number }}
+      group: dependabot-merge-${{ github.event.workflow_run.head_sha }}
       cancel-in-progress: false
     permissions:
       contents: write
@@ -27,43 +27,65 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      PR_NUMBER: ${{ github.event.pull_request.number }}
-      PR_HEAD: ${{ github.event.pull_request.head.sha }}
+      REPO_OWNER: ${{ github.repository_owner }}
+      PR_BRANCH: ${{ github.event.workflow_run.head_branch }}
+      PR_HEAD: ${{ github.event.workflow_run.head_sha }}
     steps:
-      - name: Verificar metadados do Dependabot
-        id: metadata
-        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
-      - name: Confirmar que todas as atualizações são patches
+      - name: Identificar o PR e verificar a assinatura e os metadados
         id: eligibility
-        env:
-          DEPENDENCIES: ${{ steps.metadata.outputs.updated-dependencies-json }}
         run: |
-          if jq -e '
-            type == "array" and length > 0 and
-            all(.[]; .updateType == "version-update:semver-patch")
-          ' <<< "$DEPENDENCIES" >/dev/null; then
-            echo "patch=true" >> "$GITHUB_OUTPUT"
+          prs=$(gh api --method GET "repos/$GH_REPO/pulls" \
+            -f state=open -f base=main -f head="$REPO_OWNER:$PR_BRANCH")
+          if ! number=$(jq -er --arg head "$PR_HEAD" --arg repo "$GH_REPO" '
+            map(select(.user.login == "dependabot[bot]" and .draft == false and
+              .base.ref == "main" and .head.repo.full_name == $repo and .head.sha == $head))
+            | select(length == 1) | .[0].number
+          ' <<< "$prs"); then
+            exit 0
           fi
-      - name: Aguardar os checks e integrar a revisão verificada
-        if: steps.eligibility.outputs.patch == 'true'
+
+          commits=$(gh api --method GET "repos/$GH_REPO/pulls/$number/commits" -F per_page=2)
+          if ! message=$(jq -er --arg head "$PR_HEAD" '
+            select(length == 1) | .[0] | select(.sha == $head and
+              .author.login == "dependabot[bot]" and .committer.login == "web-flow" and
+              .commit.verification.verified == true and .commit.verification.reason == "valid")
+            | .commit.message
+          ' <<< "$commits"); then
+            exit 0
+          fi
+
+          if ! ruby -ryaml -e '
+            blocks = STDIN.read.scan(/^---\n(updated-dependencies:\n.*?)^\.\.\.$/m).flatten
+            exit 1 unless blocks.one?
+            metadata = YAML.safe_load(blocks.first)
+            dependencies = metadata.is_a?(Hash) && metadata["updated-dependencies"]
+            exit 1 unless dependencies.is_a?(Array) && !dependencies.empty?
+            exit(dependencies.all? do |dependency|
+              dependency.is_a?(Hash) &&
+                dependency["dependency-name"].is_a?(String) &&
+                !dependency["dependency-name"].empty? &&
+                dependency["update-type"] == "version-update:semver-patch"
+            end ? 0 : 1)
+          ' <<< "$message"; then
+            exit 0
+          fi
+
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      - name: Confirmar os checks e integrar a revisão verificada
+        if: steps.eligibility.outputs.number != ''
         id: merge
+        env:
+          PR_NUMBER: ${{ steps.eligibility.outputs.number }}
         run: |
-          while true; do
-            pr=$(gh pr view "$PR_NUMBER" --json baseRefName,headRefOid,mergeStateStatus,state,isDraft)
-            if ! jq -e --arg head "$PR_HEAD" '
-              .state == "OPEN" and .baseRefName == "main" and
-              .headRefOid == $head and (.isDraft | not)
-            ' <<< "$pr" >/dev/null; then
-              exit 0
-            fi
-
-            case "$(jq -r .mergeStateStatus <<< "$pr")" in
-              CLEAN) break ;;
-              BEHIND|DIRTY|DRAFT) exit 0 ;;
-              *) sleep 30 ;;
-            esac
-          done
-
+          pr=$(gh pr view "$PR_NUMBER" --json baseRefName,headRefOid,mergeStateStatus,state,isDraft)
+          if ! jq -e --arg head "$PR_HEAD" '
+            .state == "OPEN" and .baseRefName == "main" and .headRefOid == $head and
+            .isDraft == false and .mergeStateStatus == "CLEAN"
+          ' <<< "$pr" >/dev/null; then
+            exit 0
+          fi
+          gh pr checks "$PR_NUMBER" --required
           result=$(gh api --method PUT "repos/$GH_REPO/pulls/$PR_NUMBER/merge" \
             -f sha="$PR_HEAD" -f merge_method=rebase)
           merge_sha=$(jq -er 'select(.merged == true) | .sha | select(test("^[0-9a-f]{40}$"))' <<< "$result")
