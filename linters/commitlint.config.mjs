@@ -4,8 +4,13 @@ export default {
     {
       rules: {
         "pt-br-language": (parsed) => {
-          const { subject, raw } = parsed;
-          if (!subject || (raw && raw.includes("[skip-cd]"))) {
+          const { scope, subject, type } = parsed;
+          const groupedDependabotUpdate =
+            process.env.COMMITLINT_DEPENDABOT_VERIFICADO === "true" &&
+            type === "chore" &&
+            scope === "deps" &&
+            /^bump the [\w.-]+ group with \d+ updates?$/.test(subject ?? "");
+          if (!subject || groupedDependabotUpdate) {
             return [true];
           }
           const forbiddenEnglishTerms = [

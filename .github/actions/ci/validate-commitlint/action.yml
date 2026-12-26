@@ -12,6 +12,9 @@ runs:
       shell: bash
       env:
         EVENT_NAME: ${{ github.event_name }}
+        PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
         BASE_SHA: ${{ github.event.pull_request.base.sha }}
         HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         BEFORE_SHA: ${{ github.event.before }}
@@ -35,6 +38,15 @@ runs:
         if [[ -n "$commits" ]]; then
           while IFS= read -r sha; do
             echo "Validando commit $sha"
-            git show -s --format=%B "$sha" | bash linters/git-hooks/commitlint.sh --stdin
+            dependabot_verificado=false
+            if [[ "$PR_AUTHOR" == 'dependabot[bot]' ]] &&
+              gh api "repos/$GH_REPO/commits/$sha" | jq -e '
+                .author.login == "dependabot[bot]" and .committer.login == "web-flow" and
+                .commit.verification.verified == true and .commit.verification.reason == "valid"
+              ' >/dev/null; then
+              dependabot_verificado=true
+            fi
+            git show -s --format=%B "$sha" |
+              COMMITLINT_DEPENDABOT_VERIFICADO="$dependabot_verificado" bash linters/git-hooks/commitlint.sh --stdin
           done <<< "$commits"
         fi
