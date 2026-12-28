@@ -14,7 +14,7 @@ from operations.gates.common import (
 GITHUB_DIR = ROOT / ".github"
 AGENTS_DIR = ROOT / ".agents"
 CI_WORKFLOW = GITHUB_DIR / "workflows" / "ci.yml"
-RELEASE_TEMPLATE = GITHUB_DIR / "workflows" / "templates" / "release-announcement.yaml"
+RELEASE_TEMPLATE = GITHUB_DIR / "templates" / "release-announcement.md"
 
 
 def _verify_naming_parity() -> None:

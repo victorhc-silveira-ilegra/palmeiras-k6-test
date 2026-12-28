@@ -5,7 +5,11 @@ on:
     workflows: [CI/CD - Pipeline principal]
     types: [completed]
 
-permissions: {}
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
 
 jobs:
   merge:
@@ -14,14 +18,14 @@ jobs:
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.actor.login == 'dependabot[bot]' &&
       github.event.workflow_run.head_repository.full_name == github.repository
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     concurrency:
       group: dependabot-merge-${{ github.event.workflow_run.head_sha }}
       cancel-in-progress: false
     permissions:
       contents: write
-      pull-requests: write
+      pull-requests: read
       checks: read
       statuses: read
     env:
@@ -98,5 +102,6 @@ jobs:
         env:
           MERGE_SHA: ${{ steps.merge.outputs.sha }}
         run: |
-          gh api --method POST "repos/$GH_REPO/dispatches" \
-            -f event_type=dependabot_patch_merged -f "client_payload[merge_sha]=$MERGE_SHA"
+          before=$(gh api "repos/$GH_REPO/commits/$MERGE_SHA" --jq '.parents[0].sha')
+          jq -n --arg merge "$MERGE_SHA" --arg before "$before" '{event_type:"dependabot_patch_merged",client_payload:{merge_sha:$merge,before:$before}}' |
+            gh api --method POST "repos/$GH_REPO/dispatches" --input -

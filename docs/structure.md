@@ -18,9 +18,10 @@ Este documento descreve a topologia de diretórios, convenções de empacotament
 │   ├── actions/
 │       ├── ci/                            # Composite Actions (commitlint, typescript, docker, github, scripts, release)
 │       └── shared/                        # README.md e pipeline-summary (GitHub Summary)
+│   ├── templates/release-announcement.md
 │   └── workflows/
 │       ├── ci.yml                         # Pipeline CI/CD modular (NOME_DA_TECNOLOGIA | STEP) e semantic-release
-│       └── templates/release-announcement.yaml
+│       └── WORKFLOWS.md
 ├── data/                                  # Datasets reais extraídos do ambiente HML
 │   ├── fanbase-model.json                 # Modelo da torcida (14M - 17.5M) e limites da EC2 HML
 │   ├── hml-dataset.json                   # Posts, páginas, categorias, buscas e rotas REST HML
