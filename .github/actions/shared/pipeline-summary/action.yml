@@ -12,6 +12,12 @@ inputs:
     required: true
   scripts:
     required: true
+  sast-python:
+    required: true
+  sast-typescript:
+    required: true
+  provenance:
+    required: true
   release:
     required: true
   release_tag:
@@ -26,6 +32,18 @@ runs:
   steps:
     - name: Publicar resumo
       shell: bash
+      env:
+        COMMITLINT: ${{ inputs.commitlint }}
+        TYPESCRIPT: ${{ inputs.typescript }}
+        DOCKER: ${{ inputs.docker }}
+        GITHUB: ${{ inputs.github }}
+        SCRIPTS: ${{ inputs.scripts }}
+        SAST_PYTHON: ${{ inputs.sast-python }}
+        SAST_TYPESCRIPT: ${{ inputs.sast-typescript }}
+        PROVENANCE: ${{ inputs.provenance }}
+        RELEASE: ${{ inputs.release }}
+        RELEASE_PUBLISHED: ${{ inputs.release_published }}
+        RELEASE_TAG: ${{ inputs.release_tag }}
       run: |
         resultado_pt_br() {
           case "$1" in
@@ -42,15 +60,18 @@ runs:
           echo ""
           echo "| Etapa | Resultado |"
           echo "|-------|--------|"
-          printf '| Commitlint | %s |\n' "$(resultado_pt_br '${{ inputs.commitlint }}')"
-          printf '| TypeScript | %s |\n' "$(resultado_pt_br '${{ inputs.typescript }}')"
-          printf '| Docker | %s |\n' "$(resultado_pt_br '${{ inputs.docker }}')"
-          printf '| GitHub | %s |\n' "$(resultado_pt_br '${{ inputs.github }}')"
-          printf '| Scripts | %s |\n' "$(resultado_pt_br '${{ inputs.scripts }}')"
-          printf '| Publicação | %s |\n' "$(resultado_pt_br '${{ inputs.release }}')"
+          printf '| Commitlint | %s |\n' "$(resultado_pt_br "$COMMITLINT")"
+          printf '| TypeScript | %s |\n' "$(resultado_pt_br "$TYPESCRIPT")"
+          printf '| Docker | %s |\n' "$(resultado_pt_br "$DOCKER")"
+          printf '| GitHub | %s |\n' "$(resultado_pt_br "$GITHUB")"
+          printf '| Scripts | %s |\n' "$(resultado_pt_br "$SCRIPTS")"
+          printf '| SAST Python | %s |\n' "$(resultado_pt_br "$SAST_PYTHON")"
+          printf '| SAST TypeScript | %s |\n' "$(resultado_pt_br "$SAST_TYPESCRIPT")"
+          printf '| Proveniência | %s |\n' "$(resultado_pt_br "$PROVENANCE")"
+          printf '| Publicação | %s |\n' "$(resultado_pt_br "$RELEASE")"
           echo ""
-          if [ "${{ inputs.release_published }}" = "true" ]; then
-            echo "Tag publicada: \`${{ inputs.release_tag }}\`"
+          if [ "$RELEASE_PUBLISHED" = "true" ]; then
+            echo "Tag publicada: \`$RELEASE_TAG\`"
           else
             echo "Nenhuma tag foi publicada nesta execução."
           fi
