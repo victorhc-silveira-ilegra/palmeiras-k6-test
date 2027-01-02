@@ -1,6 +1,6 @@
 # Workflows — DAG real
 
-CI por tecnologia e merge automático somente de patches verificados.
+CI por tecnologia e merge automático de atualizações minor e patch verificadas.
 O evento repository_dispatch complementa push na main para merges realizados pelo token do Actions.
 
 ```mermaid
@@ -38,6 +38,21 @@ flowchart TD
   sast_typescript --> pipeline_summary
   provenance --> pipeline_summary
   release --> pipeline_summary
+```
+
+## Integração automática do Dependabot
+
+```mermaid
+flowchart TD
+  ci["CI de PR do Dependabot concluído com sucesso"] --> classificar["Classificar atualizações assinadas"]
+  diagnostico["Disparo manual: somente diagnóstico"] --> classificar
+  classificar --> elegivel{"Evento automático e minor/patch elegível?"}
+  elegivel -->|Não| manual["Sem merge automático"]
+  elegivel -->|Sim| integrar["Integrar revisão aprovada"]
+  integrar --> checks{"SHA, checks e ruleset permitem merge?"}
+  checks -->|Não| aguardar["Aguardar nova validação"]
+  checks -->|Sim| squash["Squash e repository_dispatch"]
+  squash --> main["CI/CD da main"]
 ```
 
 - CI: cancelamento por PR/branch.
